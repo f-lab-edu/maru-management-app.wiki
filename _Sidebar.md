@@ -7,13 +7,10 @@
 - [[기술적 도전 과제]]
 - [[트러블 슈팅]]
 
-<details>
-<summary>기술 스택</summary>
+### 🔧 기술 스택
 
 - [[Frontend]]
 - [[Backend]]
-
-</details>
 
 ## ⚙️ 개발 환경 및 규칙
 
