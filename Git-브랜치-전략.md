@@ -6,13 +6,14 @@
 
 > **프로젝트명**: MARU <br>
 > **작성일**: 2025-10-23 <br>
-> **최종 수정일**: 2025-10-23 <br>
+> **최종 수정일**: 2025-10-30 <br>
 
 <details>
 <summary>수정 이력</summary>
 | 수정일 | 수정 내용 |
 | ------- | ---------- |
 | 2025-10-26 | Git 브랜치 전략 작성 |
+| 2025-10-30 | feature 브랜치에서 파생되는 브랜치의 이름을 feature/#~ 에서 feat/#~ 로 수정 |
 
 </details>
 
@@ -25,7 +26,7 @@
   - `main` 브랜치는 운영 브랜치입니다. 실제 운영 환경에 배포되는 브랜치입니다.
   - `develop` 브랜치는 개발 브랜치입니다. 개발 환경에 배포되는 브랜치입니다.
   - `feature` 브랜치는 기능 통합 브랜치입니다. 개발 기능이 통합되는 브랜치입니다.
-  - `feature/#<issue-id>-<short-description>` 브랜치는 개별 기능 개발을 위한 브랜치입니다. 티켓 번호와 간략한 설명을 브랜치 이름에 포함합니다.
+  - `feat/#<issue-id>-<short-description>` 브랜치는 개별 기능 개발을 위한 브랜치입니다. 티켓 번호와 간략한 설명을 브랜치 이름에 포함합니다.
   - `hotfix/#<issue-id>-<short-description>` 브랜치는 긴급 수정을 위한 브랜치입니다.
 - `<issue-id>`는 이슈 번호를 의미하며 github project 의 add item 을 통해 자동으로 생성됩니다.
 - `<short-description>`는 간략한 설명을 의미하며 생략할 수 있습니다. 스네이크 케이스로 작성합니다.
@@ -42,18 +43,18 @@ develop
   ↑
 feature    <- hotfix/#3-login-bug-fix
   ↑
-feature/#1-login
+feat/#1-login
 ```
 
 ### 브랜치 생성 규칙
 
-| 브랜치                                    | 생성 방법         | 분기 기준                            |
-| ----------------------------------------- | ----------------- | ------------------------------------ |
-| `main`                                    | 생성 불가         | -                                    |
-| `develop`                                 | 생성 불가         | -                                    |
-| `feature`                                 | 생성 불가         | -                                    |
-| `feature/#<issue-id>-<short-description>` | 작업 시작 시 생성 | `feature` 브랜치에서 분기            |
-| `hotfix/#<issue-id>-<short-description>`  | 긴급 수정 시 생성 | `main`, `develop`, `feature` 중 선택 |
+| 브랜치                                      | 생성 방법         | 분기 기준                            |
+|------------------------------------------| ----------------- | ------------------------------------ |
+| `main`                                   | 생성 불가         | -                                    |
+| `develop`                                | 생성 불가         | -                                    |
+| `feature`                                | 생성 불가         | -                                    |
+| `feat/#<issue-id>-<short-description>`   | 작업 시작 시 생성 | `feature` 브랜치에서 분기            |
+| `hotfix/#<issue-id>-<short-description>` | 긴급 수정 시 생성 | `main`, `develop`, `feature` 중 선택 |
 
 ### GitHub 브랜치 보호 규칙
 - ***향후 Status checks 추가***
@@ -70,28 +71,28 @@ feature/#1-login
 
 ### 브랜치 병합 규칙
 
-| 브랜치                                    | 병합 가능한 소스      | 병합 대상          | 병합 후 처리 |
-| ----------------------------------------- | --------------------- | ------------------ | ------------ |
-| `main`                                    | `develop`             | -                  | 브랜치 유지  |
-| `develop`                                 | `feature`             | `main`             | 브랜치 유지  |
-| `feature`                                 | `feature/#<issue-id>` | `develop`          | 브랜치 유지  |
-| `feature/#<issue-id>-<short-description>` | -                     | `feature`          | 병합 후 삭제 |
-| `hotfix/#<issue-id>-<short-description>`  | -                     | 분기한 원본 브랜치 | 병합 후 삭제 |
+| 브랜치                                      | 병합 가능한 소스          | 병합 대상          | 병합 후 처리 |
+|------------------------------------------|--------------------| ------------------ | ------------ |
+| `main`                                   | `develop`          | -                  | 브랜치 유지  |
+| `develop`                                | `feature`          | `main`             | 브랜치 유지  |
+| `feature`                                | `feat/#<issue-id>` | `develop`          | 브랜치 유지  |
+| `feat/#<issue-id>-<short-description>`   | -                  | `feature`          | 병합 후 삭제 |
+| `hotfix/#<issue-id>-<short-description>` | -                  | 분기한 원본 브랜치 | 병합 후 삭제 |
 
 ### 브랜치 병합 방식
 
 #### 기본 원칙
 
-| 병합 경로                                                               | PR 여부 | 방식         | 이유 및 조건                                                                                                |
-| ----------------------------------------------------------------------- | ------- | ------------ | ----------------------------------------------------------------------------------------------------------- |
-| `feature/#<issue-id>-<short-description>` → `feature`                   | -       | Merge Commit | - 개발 과정의 세부 단계를 추적하기 위함<br>- 부분 revert 및 디버깅 용이<br>- 병합 전 Rebase로 커밋 정리<br> |
+| 병합 경로                                                                   | PR 여부 | 방식         | 이유 및 조건                                                                                                |
+|-------------------------------------------------------------------------| ------- | ------------ | ----------------------------------------------------------------------------------------------------------- |
+| `feat/#<issue-id>-<short-description>` → `feature`                      | -       | Merge Commit | - 개발 과정의 세부 단계를 추적하기 위함<br>- 부분 revert 및 디버깅 용이<br>- 병합 전 Rebase로 커밋 정리<br> |
 | `feature` → `develop`                                                   | 필수    | Merge Commit | - 여러 기능이 통합된 이력 보존<br>- 개발 환경 배포 단위 추적                                                |
 | `develop` → `main`                                                      | 필수    | Merge Commit | - 운영 배포 이력을 명확히 보존<br>- 배포 시점과 포함된 기능들을 명확히 추적                                 |
 | `hotfix/#<issue-id>-<short-description>` → `main`, `develop`, `feature` | 필수    | Merge Commit | - 긴급 수정 이력 추적                                                                                       |
 
 - 모든 브랜치 병합은 Merge Commit을 사용합니다.
 - `feature`, `develop`, `main` 로의 병합은 반드시 Pull Request(PR)를 통해서만 진행합니다.
-- 개별 기능 구현 브랜치(`feature/#<issue-id>`)에서 기능 통합 브랜치(`feature`)로 병합할 때는 반드시 커밋을 정리해야 합니다.
+- 개별 기능 구현 브랜치(`feat/#<issue-id>`)에서 기능 통합 브랜치(`feature`)로 병합할 때는 반드시 커밋을 정리해야 합니다.
 
 ## Work Flow
 
@@ -125,20 +126,20 @@ docker-compose -f docker-compose.local.yml up --build
 # 4. 커밋 정리
 git checkout feature
 git pull origin feature
-git checkout feature/#123-user-login
+git checkout feat/#123-user-login
 git rebase -i feature
 
 # 5. 정리된 커밋 강제 푸시
-git push -f origin feature/#123-user-login
+git push -f origin feat/#123-user-login
 
 # 6. feature 브랜치로 병합
 git checkout feature
-git merge --no-ff feature/#123-user-login
+git merge --no-ff feat/#123-user-login
 git push origin feature
 
 # 7. 작업 브랜치 삭제
-git branch -d feature/#123-user-login
-git push origin --delete feature/#123-user-login
+git branch -d feat/#123-user-login
+git push origin --delete feat/#123-user-login
 ```
 
 ### 2. 개발 환경 배포 플로우
