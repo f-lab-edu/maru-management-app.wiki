@@ -37,7 +37,7 @@ log.error("DB 연결 실패", e);
 
 // WARN - 정상적인 비즈니스 거절
 log.warn("JWT 토큰 만료: path={}", request.getRequestURI());
-log.warn("권한 거부: userId={}, permission={}", userId, permission);
+        log.warn("권한 거부: userId={}, permission={}", userId, permission);
 
 // INFO - 중요 비즈니스 이벤트
 log.info("회원가입 완료: userId={}", userId);
@@ -66,12 +66,22 @@ log.debug("JWT 인증 성공: userId={}", userId);
 ### 로그 출력 예시
 
 ```
-2025-12-01 12:00:00 INFO [http-nio-8080-exec-1] [a1b2c3d4] [123] UserService - 로그인 시도
-2025-12-01 12:00:01 INFO [http-nio-8080-exec-1] [a1b2c3d4] [anonymous] SmsService - 인증번호 발송
+2025-12-01 12:00:00 INFO [http-nio-8080-exec-1] [requestId:a1b2c3d4] [userId:123] UserService - 로그인 시도
+2025-12-01 12:00:01 INFO [http-nio-8080-exec-1] [requestId:a1b2c3d4] [userId:anonymous] SmsService - 인증번호 발송
 ```
 
-- `[a1b2c3d4]`: Request ID (동일 요청 추적용)
-- `[123]` 또는 `[anonymous]`: User ID
+- `[requestId:a1b2c3d4]`: Request ID (동일 요청 추적용)
+- `[userId:123]` 또는 `[userId:anonymous]`: User ID
+
+### 검색 예시
+
+```bash
+# 특정 요청 추적
+grep "requestId:a1b2c3d4" application.log
+
+# 특정 사용자 로그
+grep "userId:123" application.log
+```
 
 <br>
 
@@ -207,6 +217,9 @@ public void doSomething() {
 backend/logs/application.log
 ```
 
+> **참고**: `build.gradle`에서 `LOG_PATH`를 `${projectDir}/logs`로 고정했기 때문에,
+> 어디서 서버를 실행해도 항상 `backend/logs/`에 로그가 쌓입니다.
+
 ### CLI 도구
 
 ```bash
@@ -214,7 +227,10 @@ backend/logs/application.log
 tail -f backend/logs/application.log
 
 # 특정 requestId로 필터링
-grep "a1b2c3d4" backend/logs/application.log
+grep "requestId:a1b2c3d4" backend/logs/application.log
+
+# 특정 userId로 필터링
+grep "userId:123" backend/logs/application.log
 ```
 
 ### lnav (권장)
@@ -257,7 +273,7 @@ backend/src/main/resources/logback-spring.xml
 ### 로그 패턴
 
 ```
-%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%X{requestId}] [%X{userId:-anonymous}] %logger{36} - %msg%n
+%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [requestId:%X{requestId}] [userId:%X{userId:-anonymous}] %logger{36} - %msg%n
 ```
 
 ---
