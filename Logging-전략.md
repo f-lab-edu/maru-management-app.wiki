@@ -1,4 +1,4 @@
-## 서론
+``## 서론
 
 > 본 문서는 MARU 의 **Logging 전략** 입니다.
 
@@ -6,27 +6,28 @@
 
 > **프로젝트명**: MARU <br>
 > **작성일**: 2025-12-01 <br>
-> **최종 수정일**: 2025-12-01 <br>
+> **최종 수정일**: 2026-01-19 <br>
 
 <details>
 <summary>수정 이력</summary>
 
-| 수정일 | 수정 내용 |
-| ------- | ---------- |
-| 2025-12-01 | 로깅 전략 초안 작성 |
+| 수정일       | 수정 내용                      |
+|------------|----------------------------|
+| 2025-12-01 | 로깅 전략 초안 작성                |
+| 2026-01-19 | 프로젝트 실제 구현과 동기화            |
 
 </details>
 
 <br>
 
-## 로그 레벨 기준
+## 1. 로그 레벨 운용 기준
 
-| 레벨 | 사용 시점 | 예시 |
-|------|----------|------|
-| **ERROR** | 개발자가 당장 개입해야 함 | DB 연결 실패, 외부 API 장애, 예상치 못한 예외 |
-| **WARN** | 정상적인 거절이지만 주의 필요 | JWT 만료, 로그인 실패, 권한 거부, 인증 시도 초과 |
-| **INFO** | 중요한 비즈니스 이벤트 | 회원가입 완료, 도장 생성, 결제 성공 |
-| **DEBUG** | 개발용 추적 (운영 환경에서는 OFF) | SQL 쿼리, 캐시 히트, 변수 값 확인 |
+| 레벨 | 상세 기준                      | 사례                              |
+|------|----------------------------|---------------------------------|
+| **ERROR** | 즉각적인 확인 및 조치가 필요한 장애 상황    | DB 연결 실패, 외부 API 장애, 예상치 못한 예외  |
+| **WARN** | 시스템은 정상이나 추적 및 주의가 필요한 상황  | JWT 만료, 로그인 실패, 권한 거부, 인증 시도 초과 |
+| **INFO** | 주요 비즈니스 흐름을 파악하기 위한 정보     | 회원가입 완료, 도장 생성, 결제 성공           |
+| **DEBUG** | 로컬/개발 환경에서의 상세 로직 추적 및 디버깅 | SQL 쿼리, 캐시 히트, 변수 값 확인          |
 
 ### 사용 예시
 
@@ -50,30 +51,27 @@ log.debug("JWT 인증 성공: userId={}", userId);
 
 <br>
 
-## MDC (Mapped Diagnostic Context)
+## 2. MDC (Mapped Diagnostic Context) 추적
+분산 환경이나 복잡한 요청 흐름에서 로그의 연속성으 보장하기 위해 MDC 를 활용합니다.
 
-### 개념
-- 요청마다 고유한 ID를 부여하여 로그를 추적할 수 있게 함
-- ThreadLocal 기반으로 동작
+### 2.1 적용된 MDC 키
 
-### 적용된 MDC 키
+| 키 | 설명                                               | 설정 위치 |
+|----|--------------------------------------------------|----------|
+| `requestId` | 요청별 고유 ID (UUID 앞 8자리). 하나의 요청으로 발생하는 모든 로그를 묶습니다. | `MdcLoggingFilter` |
+| `userId` | 로그를 생성한 사용자 식별자 ID (TSID)                        | `JwtAuthenticationFilter` |
 
-| 키 | 설명 | 설정 위치 |
-|----|------|----------|
-| `requestId` | 요청별 고유 ID (UUID 앞 8자리) | `MdcLoggingFilter` |
-| `userId` | 로그인한 사용자 ID | `JwtAuthenticationFilter` |
-
-### 로그 출력 예시
+### 2.2 로그 출력 예시
 
 ```
-2025-12-01 12:00:00 INFO [http-nio-8080-exec-1] [requestId:a1b2c3d4] [userId:123] UserService - 로그인 시도
-2025-12-01 12:00:01 INFO [http-nio-8080-exec-1] [requestId:a1b2c3d4] [userId:anonymous] SmsService - 인증번호 발송
+2025-12-01 12:00:00.123 INFO  [http-nio-8080-exec-1] [requestId:a1b2c3d4] [userId:123] UserService - 로그인 시도
+2025-12-01 12:00:01.456 INFO  [http-nio-8080-exec-1] [requestId:a1b2c3d4] [userId:none] SmsService - 인증번호 발송
 ```
 
-- `[requestId:a1b2c3d4]`: Request ID (동일 요청 추적용)
-- `[userId:123]` 또는 `[userId:anonymous]`: User ID
+- `[requestId:a1b2c3d4]`: Request ID (동일 요청 추적용, 미설정 시 `system`)
+- `[userId:123]` 또는 `[userId:none]`: User ID (미로그인 시 `none`)
 
-### 검색 예시
+### 2.3 검색 예시
 
 ```bash
 # 특정 요청 추적
@@ -85,9 +83,12 @@ grep "userId:123" application.log
 
 <br>
 
-## 로그 메시지 형식
+## 3. 로그 작성 및 메시지 규칙
 
-### 필수 규칙
+### 3.1 필수 규칙
+
+- Placeholder({}) 를 사용합니다. 문자열 연산은 로그 출력 여부와 관계없이 메모리를 소모하므로 지양합니다.
+- 문맥 정보를 포함합니다. 단순히 성공이라고 남기기 보다 어떤 작업이, 누구에 의해 수행되었는지 함께 기록합니다.
 
 ```java
 // Bad - 문자열 더하기 (메모리 낭비)
@@ -97,7 +98,7 @@ log.info("로그인 성공 " + userId);
 log.info("로그인 성공: userId={}", userId);
 ```
 
-### 권장 형식
+### 3.2 권장 형식
 
 ```java
 // 단일 값
@@ -112,16 +113,19 @@ log.error("처리 중 오류 발생: targetId={}", id, e);
 
 <br>
 
-## 민감정보 마스킹
+## 4. 보안 및 마스킹
 
-### 절대 로그에 남기면 안 되는 정보
+개인정보는 로그에 원문 그대로 남기지 않도록 주의합니다.
+
+### 4.1 로그 금지 항목
 - 비밀번호
 - 전화번호 전체
 - 주민등록번호
 - 카드번호
 - 토큰 값
+- 그밖에 개인정보가 포함된 모든 데이터
 
-### MaskingUtil 사용
+### 4.2 MaskingUtil 사용
 
 ```java
 // Bad - 전화번호 전체 노출
@@ -132,7 +136,7 @@ log.info("인증번호 발송: phone={}", MaskingUtil.phone(phone));
 // 출력: phone=010****5678
 ```
 
-### MaskingUtil 제공 메서드
+### 4.3 MaskingUtil 제공 메서드
 
 | 메서드 | 입력 | 출력 |
 |--------|------|------|
@@ -140,9 +144,10 @@ log.info("인증번호 발송: phone={}", MaskingUtil.phone(phone));
 
 <br>
 
-## 로그 위치 원칙
+## 5. 로깅 위치 및 범위 원칙
+불필요한 로그는 지양하고 의미있는 로그를 남기기 위한 원칙입니다.
 
-### 로그를 찍어야 하는 곳
+### 5.1 로깅 권장 지점
 
 | 위치 | 이유 |
 |------|------|
@@ -151,16 +156,16 @@ log.info("인증번호 발송: phone={}", MaskingUtil.phone(phone));
 | 예외/에러 발생 | 디버깅 |
 | 보안 관련 이벤트 | 감사 로그 |
 
-### 로그를 찍지 않아도 되는 곳
+### 5.2 로그 지양 지점
 
-| 위치 | 이유 |
-|------|------|
-| 단순 CRUD 조회 | 로그 양 폭증 |
-| 내부 유틸 메서드 | 불필요 |
-| getter/setter | 불필요 |
-| 정상 흐름의 모든 단계 | 과도한 로깅 |
+| 위치 | 이유          |
+|------|-------------|
+| 단순 CRUD 조회 | 불필요한 로그의 증가 |
+| 내부 유틸 메서드 | 불필요         |
+| getter/setter | 불필요         |
+| 정상 흐름의 모든 단계 | 과도한 로깅      |
 
-### 도메인 엔티티에서 로깅 금지
+### 5.3 도메인 엔티티에서 로깅 금지
 
 ```java
 // Bad - 엔티티에서 로깅
@@ -185,7 +190,7 @@ public class EmploymentService {
 
 <br>
 
-## 예외 처리와 로깅
+## 6. 예외 처리와 로깅
 
 ### 원칙: GlobalExceptionHandler에서 통합 로깅
 
@@ -209,18 +214,18 @@ public void doSomething() {
 
 <br>
 
-## 로그 파일 확인
+## 7. 로그 파일 확인
 
-### 파일 위치
+### 7.1 파일 위치
 
 ```
 backend/logs/application.log
 ```
 
-> **참고**: `build.gradle`에서 `LOG_PATH`를 `${projectDir}/logs`로 고정했기 때문에,
+> **중요**: `build.gradle`에서 `LOG_PATH`를 `${projectDir}/logs`로 고정했기 때문에,
 > 어디서 서버를 실행해도 항상 `backend/logs/`에 로그가 쌓입니다.
 
-### CLI 도구
+### 7.2 로그 파일 확인 예시
 
 ```bash
 # 실시간 로그 보기
@@ -233,47 +238,27 @@ grep "requestId:a1b2c3d4" backend/logs/application.log
 grep "userId:123" backend/logs/application.log
 ```
 
-### lnav (권장)
-
-```bash
-# 설치
-brew install lnav
-
-# 사용
-lnav backend/logs/application.log
-```
-
-**lnav 단축키**:
-
-| 키 | 기능 |
-|----|------|
-| `/` | 검색 |
-| `e` / `E` | 다음/이전 ERROR |
-| `w` / `W` | 다음/이전 WARN |
-| `;` | SQL 모드 |
-| `q` | 종료 |
-
 <br>
 
-## Logback 설정
+## 8. Logback 설정
 
-### 파일 위치
+### 8.1 파일 위치
 
 ```
 backend/src/main/resources/logback-spring.xml
 ```
 
-### Profile별 로그 레벨
+### 8.2 Profile별 로그 레벨
 
 | Profile | com.maru | Hibernate SQL | 출력 |
 |---------|----------|---------------|------|
 | `local` | DEBUG | DEBUG | Console + File |
 | `prod` | INFO | WARN | File only |
 
-### 로그 패턴
+### 8.3 로그 패턴
 
 ```
-%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [requestId:%X{requestId}] [userId:%X{userId:-anonymous}] %logger{36} - %msg%n
+%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [requestId:%X{requestId:-system}] [userId:%X{userId:-none}] %logger{36} - %msg%n
 ```
 
 ---
