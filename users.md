@@ -22,7 +22,7 @@
 
 소셜 로그인 후 사용자는 다음 단계를 거쳐 온보딩을 완료합니다:
 
-<img src="../assets/onboarding_flow.png">
+<img src="assets/onboarding_flow.png">
 
 ### 온보딩 단계 (onboardingStep)
 

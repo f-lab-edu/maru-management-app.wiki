@@ -63,14 +63,14 @@ Swagger UI에서 **데모 계정으로 로그인** 버튼 클릭 시:
 
 | 파일 | 도메인 | 주요 엔드포인트 |
 |------|--------|-----------------|
-| [auth.md](contracts/auth.md) | 인증 | `/api/v1/auth/**` |
-| [users.md](contracts/users.md) | 사용자 | `/api/v1/users/**` |
-| [students.md](contracts/students.md) | 원생 | `/api/v1/students/**` |
-| [divisions.md](contracts/divisions.md) | 수업 편성 | `/api/v1/divisions/**` |
-| [attendance.md](contracts/attendance.md) | 출결 | `/api/v1/attendance/**` |
-| [payments.md](contracts/payments.md) | 수납 | `/api/v1/payments/**` |
-| [permissions.md](contracts/permissions.md) | 권한 | 역할 기반 접근 제어 |
-| [dashboard.md](contracts/dashboard.md) | 대시보드 | `/api/v1/dashboard/**` |
+| [auth.md](auth.md) | 인증 | `/api/v1/auth/**` |
+| [users.md](users.md) | 사용자 | `/api/v1/users/**` |
+| [students.md](students.md) | 원생 | `/api/v1/students/**` |
+| [divisions.md](divisions.md) | 수업 편성 | `/api/v1/divisions/**` |
+| [attendance.md](attendance.md) | 출결 | `/api/v1/attendance/**` |
+| [payments.md](payments.md) | 수납 | `/api/v1/payments/**` |
+| [permissions.md](permissions.md) | 권한 | 역할 기반 접근 제어 |
+| [dashboard.md](dashboard.md) | 대시보드 | `/api/v1/dashboard/**` |
 
 ### 2.2 Contract 문서 구조
 

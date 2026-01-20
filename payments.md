@@ -32,7 +32,7 @@
 
 ## 청구서 상태 전이
 
-<img src="../assets/invoice-status.png" width="400px" height="500px" alt="invoice status">
+<img src="assets/invoice-status.png" width="400px" height="500px" alt="invoice status">
 
 | 상태 | 설명 | 가능한 동작 |
 |------|------|------------|
