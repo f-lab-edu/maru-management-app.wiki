@@ -15,6 +15,7 @@
 | PATCH | `/:id` | 원생 정보 수정 | student.update |
 | DELETE | `/:id` | 원생 삭제 (소프트) | student.delete |
 | DELETE | `/bulk` | 원생 일괄 삭제 | student.delete |
+| PATCH | `/:id/restore` | 퇴원 원생 복구 | student.update |
 | ~~POST~~ | ~~`/bulk`~~ | ~~일괄 등록 (Excel)~~ | ~~student.create~~ | ⚠️ 미구현 |
 | POST | `/:id/guardians` | 학부모 추가 | student.update |
 | PATCH | `/:id/guardians/:guardianId` | 학부모 정보 수정 | student.update |
@@ -44,6 +45,7 @@ Authorization: Bearer {access_token}
 | dojangId | string | ✅ | 도장 ID |
 | sectionId | string | ❌ | 수련부 ID (필터링) |
 | divisionId | string | ❌ | 수련반 ID (필터링) |
+| includeWithdrawn | boolean | ❌ | 퇴원 원생 포함 여부 (기본: false) |
 
 **Response** (200 OK):
 ```json
@@ -71,7 +73,7 @@ Authorization: Bearer {access_token}
 |------|------|------|
 | students | array | 원생 요약 정보 목록 |
 | hasEnrollment | boolean | 수련반 등록 여부 |
-| totalCount | integer | 전체 원생 수 |
+| totalCount | long | 전체 원생 수 |
 | returnedCount | integer | 반환된 원생 수 |
 | hasMore | boolean | 추가 데이터 존재 여부 |
 
@@ -278,7 +280,7 @@ Content-Type: application/json
 |------|------|------|------|
 | name | string | ✅ | 보호자 이름 |
 | phone | string | ✅ | 보호자 연락처 |
-| relation | enum | ❌ | 관계 (FATHER, MOTHER, GRANDPARENT, OTHER) |
+| relation | enum | ✅ | 관계 (FATHER, MOTHER, GRANDPARENT, OTHER) |
 | isPrimary | boolean | ❌ | 주 보호자 여부 (기본: false) |
 
 **Response** (200 OK):
@@ -331,7 +333,66 @@ Authorization: Bearer {access_token}
 
 ---
 
-## 7. 원생 일괄 삭제
+## 7. 원생 삭제
+
+**Endpoint**: `DELETE /api/v1/students/:id`
+
+**설명**: 원생을 소프트 삭제합니다 (WITHDRAWN 상태로 변경).
+
+**Request**:
+```http
+DELETE /api/v1/students/0J5FX8XNCSRPQ?dojangId=xxx&reason=개인사유 HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+```
+
+**Query Parameters**:
+
+|파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+| reason | string | ❌ | 삭제 사유 |
+
+**Response** (204 No Content)
+
+---
+
+## 8. 퇴원 원생 복구
+
+**Endpoint**: `PATCH /api/v1/students/:id/restore`
+
+**설명**: 퇴원(WITHDRAWN) 상태의 원생을 복구합니다.
+
+**Request**:
+```http
+PATCH /api/v1/students/0J5FX8XNCSRPQ/restore?dojangId=xxx HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+```
+
+**Query Parameters**:
+
+|파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+
+**Response** (200 OK):
+```json
+{
+  "id": "0J5FX8XNCSRPQ",
+  "name": "홍길동",
+  "birth": "2015-03-15",
+  "photoUrl": "https://cdn.example.com/photos/s-123.jpg",
+  "phone": "010-1234-5678",
+  "enrolledAt": "2025-01-15",
+  "status": "ACTIVE",
+  "guardians": []
+}
+```
+
+---
+
+## 9. 원생 일괄 삭제
 
 **Endpoint**: `DELETE /api/v1/students/bulk`
 
@@ -365,7 +426,7 @@ Content-Type: application/json
 
 ---
 
-## 8. 주 보호자 설정
+## 10. 주 보호자 설정
 
 **Endpoint**: `PATCH /api/v1/students/:studentId/guardians/:guardianId/primary`
 
@@ -388,4 +449,4 @@ Authorization: Bearer {access_token}
 
 ---
 
-**Last Updated**: 2026-01-20
+**Last Updated**: 2026-02-16

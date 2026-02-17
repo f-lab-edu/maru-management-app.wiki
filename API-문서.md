@@ -6,7 +6,7 @@
 
 > **프로젝트명**: MARU <br>
 > **작성일**: 2026-01-20 <br>
-> **최종 수정일**: 2026-01-20 <br>
+> **최종 수정일**: 2026-02-16 <br>
 
 <details>
 <summary>수정 이력</summary>
@@ -14,6 +14,7 @@
 | 수정일       | 수정 내용                        |
 |--------------|----------------------------------|
 | 2026-01-20   | API 문서 초안 작성              |
+| 2026-02-16   | 누락된 API Contract 항목 추가 |
 
 </details>
 
@@ -67,8 +68,20 @@ Swagger UI에서 **데모 계정으로 로그인** 버튼 클릭 시:
 | [users](users) | 사용자 | `/api/v1/users/**` |
 | [students](students) | 원생 | `/api/v1/students/**` |
 | [divisions](divisions) | 수업 편성 | `/api/v1/divisions/**` |
+| [sections](sections) | 수련부 관리 | `/api/v1/sections/**` |
+| [enrollments](enrollments) | 수강 등록 | `/api/v1/enrollments/**` |
 | [attendance](attendance) | 출결 | `/api/v1/attendance/**` |
 | [payments](payments) | 수납 | `/api/v1/payments/**` |
+| [notifications](notifications) | 알림/발송 현황 | `/api/v1/notifications/**` |
+| [messages](messages) | 메시지 | `/api/v1/messages/**` |
+| [broadcasts](broadcasts) | 일괄 발송 | `/api/v1/broadcasts/**` |
+| [employments](employments) | 사범 고용 관리 | `/api/v1/employments/**` |
+| [dojangs](dojangs) | 도장 관리 | `/api/v1/dojangs/**` |
+| [sms](sms) | SMS 인증 | `/api/v1/sms/**` |
+| [sub-merchants](sub-merchants) | 하위가맹점 | `/api/v1/sub-merchants/**` |
+| [refunds](refunds) | 환불 | `/api/v1/payments/{paymentId}/refunds` |
+| [payment-links](payment-links) | 결제 링크 | `/api/v1/pay/**` |
+| [pg-payments](pg-payments) | PG 결제 | `/api/v1/invoices/**/payment-links` |
 | [permissions](permissions) | 권한 | 역할 기반 접근 제어 |
 | [dashboard](dashboard) | 대시보드 | `/api/v1/dashboard/**` |
 

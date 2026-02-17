@@ -6,7 +6,7 @@
 
 > **프로젝트명**: MARU <br>
 > **작성일**: 2026-01-19 <br>
-> **최종 수정일**: 2026-01-19 <br>
+> **최종 수정일**: 2026-02-16 <br>
 
 <details>
 <summary>수정 이력</summary>
@@ -14,6 +14,7 @@
 | 수정일 | 수정 내용 |
 | ------- | ---------- |
 | 2026-01-19 | 기술 스택(BE) 초안 작성 |
+| 2026-02-16 | springdoc 버전 업데이트, therapi-runtime-javadoc 추가 |
 
 </details>
 
@@ -77,7 +78,8 @@
 
 | 라이브러리 | 버전 | 용도 |
 |------------|------|------|
-| springdoc-openapi-starter-webmvc-ui | 2.2.0 | OpenAPI 3.0 / Swagger UI 자동 생성 |
+| springdoc-openapi-starter-webmvc-ui | 2.8.4 | OpenAPI 3.0 / Swagger UI 자동 생성 |
+| therapi-runtime-javadoc | 0.15.0 | JavaDoc을 Swagger 문서에 반영 |
 
 ---
 
@@ -125,7 +127,7 @@ ext {
     javaVersion = '21'
     lombokVersion = '1.18.30'
     jjwtVersion = '0.12.3'
-    springdocVersion = '2.2.0'
+    springdocVersion = '2.8.4'
     hypersistenceTsidVersion = '2.1.4'
 }
 ```

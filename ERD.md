@@ -8,7 +8,7 @@
 
 > **프로젝트명**: MARU <br>
 > **작성일**: 2026-01-19 <br>
-> **최종 수정일**: 2026-01-19 <br>
+> **최종 수정일**: 2026-02-16 <br>
 
 <details>
 <summary>수정 이력</summary>
@@ -16,6 +16,7 @@
 | 수정일 | 수정 내용 |
 |--------|-----------|
 | 2026-01-19 | 최초 작성 |
+| 2026-02-16 | message_dispatch/broadcast/attempt 교체, dojang_setting/payment_link/pg_payment_detail/refund/sub_merchant 추가 |
 
 </details>
 
@@ -44,6 +45,13 @@
 | `attendance` | 출결 | `tenant_id`, `dojang_id`, `student_id` |
 | `invoice` | 청구서 | `tenant_id`, `dojang_id`, `student_id` |
 | `payment` | 수납 | `tenant_id`, `dojang_id`, `invoice_id` → invoice |
-| `message_queue` | 메시지 큐 | `tenant_id`, `guardian_id`, `student_id` |
+| `payment_link` | 결제 링크 | `tenant_id`, `dojang_id`, `invoice_id` |
+| `pg_payment_detail` | PG 결제 상세 | `tenant_id`, `dojang_id`, `payment_id` → payment |
+| `refund` | 환불 | `tenant_id`, `dojang_id`, `payment_id` → payment |
+| `sub_merchant` | 하위 가맹점 | `tenant_id`, `dojang_id` |
+| `dojang_setting` | 도장 설정 | `dojang_id` |
+| `message_broadcast` | 일괄 발송 | `tenant_id`, `dojang_id`, `sent_by_user_id` |
+| `message_dispatch` | 개별 메시지 발송 | `tenant_id`, `dojang_id`, `guardian_id` |
+| `message_dispatch_attempt` | 발송 시도 이력 | `dispatch_id` → message_dispatch |
 
 

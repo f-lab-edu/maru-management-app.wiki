@@ -8,7 +8,7 @@
 
 > **프로젝트명**: MARU <br>
 > **작성일**: 2026-01-19 <br>
-> **최종 수정일**: 2026-01-21 <br>
+> **최종 수정일**: 2026-02-16 <br>
 
 <details>
 <summary>수정 이력</summary>
@@ -17,6 +17,7 @@
 |------------|---------------------------|
 | 2026-01-19 | 최초 작성                     |
 | 2026-01-21 | 배포 전략 변경 (22번 포트(SSH) 폐쇄, S3/SSM 도입) |
+| 2026-02-16 | Schema Drift Check 워크플로우, Frontend Type check 단계 추가 |
 
 </details>
 
@@ -55,6 +56,7 @@ npm ci → npm run build → S3 sync → CloudFront Invalidation
 
 | 단계 | 명령어 | 설명 |
 |------|--------|------|
+| Type check | `npm run type-check` | TypeScript 타입 검사 |
 | 빌드 | `npm ci && npm run build` | Vite 빌드 |
 | 배포 | `aws s3 sync build/ s3://bucket --delete` | S3 동기화 |
 | 캐시 | `aws cloudfront create-invalidation` | CDN 캐시 무효화 |
@@ -183,3 +185,22 @@ mv -f $REPO/$JAR.bak $REPO/$JAR || true
 sudo systemctl restart maru-backend
 exit 1
 ```
+
+---
+
+## 7. Schema Drift Check
+
+main 브랜치 PR 시 Flyway 마이그레이션과 JPA 엔티티 간의 스키마 정합성을 자동 검증하는 CI 워크플로우입니다.
+
+**트리거**: main 브랜치 대상 PR에서 `backend/**` 변경 시
+
+**동작 과정**:
+
+| 단계 | 설명 |
+|------|------|
+| MySQL 서비스 컨테이너 기동 | MySQL 8.0 서비스 컨테이너 실행 |
+| Flyway 마이그레이션 적용 | 모든 마이그레이션 스크립트를 순서대로 실행 |
+| JPA 스키마 검증 테스트 | `SchemaValidationTest` 실행으로 JPA 엔티티와 실제 DB 스키마 비교 |
+| DB 스키마 덤프 | 마이그레이션 적용 후 스키마를 아티팩트로 저장 |
+
+**워크플로우 파일**: `.github/workflows/schema-drift.yml`

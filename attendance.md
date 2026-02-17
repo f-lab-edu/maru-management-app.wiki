@@ -64,11 +64,11 @@ Authorization: Bearer {access_token}
       "photoUrl": "https://cdn.example.com/photos/s-123.jpg",
       "className": "유소년부 A반",
       "attendances": {
-        "2025-12-01": { "status": "PRESENT", "checkinAt": "2025-12-01T19:03:00" },
-        "2025-12-02": { "status": "ABSENT", "checkinAt": null },
-        "2025-12-03": { "status": "PRESENT", "checkinAt": "2025-12-03T19:10:00" },
-        "2025-12-04": { "status": "SICK", "checkinAt": null },
-        "2025-12-05": { "status": "PRESENT", "checkinAt": "2025-12-05T19:05:00" }
+        "2025-12-01": { "id": "0J5FX8XNCSRPA", "status": "PRESENT", "checkinAt": "2025-12-01T19:03:00", "checkoutAt": "2025-12-01T20:30:00" },
+        "2025-12-02": { "id": "0J5FX8XNCSRPB", "status": "ABSENT", "checkinAt": null, "checkoutAt": null },
+        "2025-12-03": { "id": "0J5FX8XNCSRPC", "status": "PRESENT", "checkinAt": "2025-12-03T19:10:00", "checkoutAt": null },
+        "2025-12-04": { "id": "0J5FX8XNCSRPD", "status": "SICK", "checkinAt": null, "checkoutAt": null },
+        "2025-12-05": { "id": "0J5FX8XNCSRPE", "status": "PRESENT", "checkinAt": "2025-12-05T19:05:00", "checkoutAt": "2025-12-05T20:20:00" }
       }
     },
     {
@@ -77,11 +77,11 @@ Authorization: Bearer {access_token}
       "photoUrl": "https://cdn.example.com/photos/s-456.jpg",
       "className": "청소년부 B반",
       "attendances": {
-        "2025-12-01": { "status": "PRESENT", "checkinAt": "2025-12-01T20:00:00" },
-        "2025-12-02": { "status": "PRESENT", "checkinAt": "2025-12-02T20:05:00" },
-        "2025-12-03": { "status": "EXCUSED", "checkinAt": null },
-        "2025-12-04": { "status": "PRESENT", "checkinAt": "2025-12-04T20:00:00" },
-        "2025-12-05": { "status": "PRESENT", "checkinAt": "2025-12-05T20:10:00" }
+        "2025-12-01": { "id": "0J5FX8XNCSRPF", "status": "PRESENT", "checkinAt": "2025-12-01T20:00:00", "checkoutAt": "2025-12-01T21:00:00" },
+        "2025-12-02": { "id": "0J5FX8XNCSRPG", "status": "PRESENT", "checkinAt": "2025-12-02T20:05:00", "checkoutAt": null },
+        "2025-12-03": { "id": "0J5FX8XNCSRPH", "status": "EXCUSED", "checkinAt": null, "checkoutAt": null },
+        "2025-12-04": { "id": "0J5FX8XNCSRPI", "status": "PRESENT", "checkinAt": "2025-12-04T20:00:00", "checkoutAt": "2025-12-04T21:15:00" },
+        "2025-12-05": { "id": "0J5FX8XNCSRPJ", "status": "PRESENT", "checkinAt": "2025-12-05T20:10:00", "checkoutAt": null }
       }
     }
   ]
@@ -101,6 +101,10 @@ Authorization: Bearer {access_token}
 | students[].photoUrl | string | 프로필 사진 URL |
 | students[].className | string | 수련반 이름 |
 | students[].attendances | object | 날짜별 출석 정보 (Sparse 방식) |
+| students[].attendances[date].id | string | 출석 기록 ID (13자리 TSID) |
+| students[].attendances[date].status | enum | 출석 상태 (PRESENT, ABSENT, SICK, EXCUSED) |
+| students[].attendances[date].checkinAt | datetime | 체크인 시각 |
+| students[].attendances[date].checkoutAt | datetime | 체크아웃 시각 (null 가능) |
 
 > **Note**: `dates` 배열과 `summary.byDate` 통계는 프론트엔드에서 계산합니다.
 > - 날짜 배열: `startDate`~`endDate` 범위로 생성
@@ -690,4 +694,4 @@ Content-Type: application/json
 
 ---
 
-**Last Updated**: 2026-01-08
+**Last Updated**: 2026-02-16

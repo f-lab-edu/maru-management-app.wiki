@@ -27,6 +27,14 @@
 | GET | `/payments/statistics` | 수납 통계 조회 (월별) | payment.viewStats |
 | GET | `/payments/statistics/yearly` | 수납 통계 조회 (연간) | payment.viewStats |
 | GET | `/payments/students/:studentId/history` | 원생별 납부 내역 | payment.view |
+| POST | `/invoices/:invoiceId/payment-links` | 결제 링크 생성 | payment.create |
+| POST | `/invoices/payment-links/batch` | 결제 링크 일괄 생성 | payment.create |
+| GET | `/pay/:token` | 결제 페이지 정보 조회 | (인증 불필요) |
+| POST | `/pay/:token/confirm` | PG 결제 승인 | (인증 불필요) |
+| POST | `/payments/:paymentId/refunds` | 환불 요청 | payment.record |
+| POST | `/sub-merchants` | 서브몰 등록 | 관장 |
+| GET | `/sub-merchants/:dojangId` | 서브몰 조회 | 관장 |
+| PATCH | `/sub-merchants/:dojangId/status` | 서브몰 상태 변경 | 관장 |
 
 ---
 
@@ -63,6 +71,8 @@ Authorization: Bearer {access_token}
 |----------|------|------|------|
 | dojangId | string | ✅ | 도장 ID |
 | status | ENUM | ❌ | DRAFT, OPEN, PARTIAL, PAID, VOID |
+| sectionId | string | ❌ | 수련부 ID (필터링) |
+| divisionId | string | ❌ | 수련반 ID (필터링) |
 
 **Response** (200 OK):
 ```json
@@ -76,7 +86,8 @@ Authorization: Bearer {access_token}
     "status": "PARTIAL",
     "dueDate": "2025-01-31",
     "issueDate": "2025-01-05",
-    "billingYearMonth": "2025-01"
+    "billingYearMonth": "2025-01",
+    "studentDeleted": false
   }
 ]
 ```
@@ -110,14 +121,17 @@ Authorization: Bearer {access_token}
   "issueDate": "2025-01-05",
   "dueDate": "2025-01-31",
   "note": "1월 수련비",
+  "studentDeleted": false,
   "payments": [
     {
       "id": 789,
       "amount": 50000,
       "method": "CARD",
+      "channel": "ONSITE",
       "status": "PAID",
       "paidAt": "2025-01-10T14:30:00",
-      "note": "카드 결제"
+      "refundedAt": null,
+      "receiptUrl": null
     }
   ]
 }
@@ -171,6 +185,7 @@ Content-Type: application/json
   "issueDate": null,
   "dueDate": "2025-01-31",
   "note": "1월 수련비",
+  "studentDeleted": false,
   "payments": []
 }
 ```
@@ -215,28 +230,25 @@ Content-Type: application/json
 |필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
 | studentIds | array | ❌ | 청구서 생성할 원생 ID 목록 (없으면 전체 ACTIVE 원생) |
-| defaultAmount | decimal | ❌ | 기본 청구 금액 (없으면 도장 기본 수련비) |
+| defaultAmount | decimal | ✅ | 기본 청구 금액 |
 | dueDate | date | ✅ | 납부 기한 |
 | note | string | ❌ | 비고 |
 | billingYearMonth | string | ❌ | 청구 연월 (YYYY-MM, 없으면 현재 연월) |
 
-**Response** (201 Created):
+**Response** (200 OK):
 ```json
 {
-  "totalCount": 45,
   "createdCount": 42,
-  "skippedCount": 3,
-  "invoices": [
-    {
-      "id": 123,
-      "studentId": 456,
-      "studentName": "홍길동",
-      "amount": 150000,
-      "status": "DRAFT"
-    }
-  ]
+  "skippedCount": 3
 }
 ```
+
+**Response Fields**:
+
+|필드 | 타입 | 설명 |
+|------|------|------|
+| createdCount | integer | 생성된 청구서 수 |
+| skippedCount | integer | 건너뛴 청구서 수 (이미 존재하는 경우) |
 
 **Business Logic**:
 1. `studentIds`가 있으면 해당 원생만, 없으면 전체 ACTIVE 원생 대상
@@ -329,12 +341,7 @@ Content-Type: application/json
 {
   "totalCount": 3,
   "updatedCount": 2,
-  "skippedCount": 1,
-  "results": [
-    { "invoiceId": 123, "success": true },
-    { "invoiceId": 124, "success": true },
-    { "invoiceId": 125, "success": false, "reason": "DRAFT 상태가 아님" }
-  ]
+  "skippedCount": 1
 }
 ```
 
@@ -495,13 +502,9 @@ Content-Type: application/json
 **Response** (200 OK):
 ```json
 {
-  "successCount": 3,
+  "issuedCount": 3,
   "failedCount": 0,
-  "results": [
-    { "invoiceId": 123, "status": "OPEN", "success": true },
-    { "invoiceId": 124, "status": "OPEN", "success": true },
-    { "invoiceId": 125, "status": "OPEN", "success": true }
-  ]
+  "failedInvoices": []
 }
 ```
 
@@ -522,8 +525,7 @@ Content-Type: application/json
 
 {
   "amount": 100000,
-  "method": "CARD",
-  "note": "카드 결제"
+  "method": "CARD"
 }
 ```
 
@@ -533,9 +535,8 @@ Content-Type: application/json
 |------|------|------|------|
 | amount | decimal | ✅ | 수납 금액 |
 | method | ENUM | ✅ | CASH, CARD, TRANSFER, PG, OTHER |
-| note | string | ❌ | 메모 |
 
-**Response** (201 Created):
+**Response** (200 OK):
 ```json
 {
   "id": 123,
@@ -544,14 +545,17 @@ Content-Type: application/json
   "paidAmount": 100000,
   "remainingAmount": 50000,
   "status": "PARTIAL",
+  "studentDeleted": false,
   "payments": [
     {
       "id": 789,
       "amount": 100000,
       "method": "CARD",
+      "channel": "ONSITE",
       "status": "PAID",
       "paidAt": "2025-01-10T14:30:00",
-      "note": "카드 결제"
+      "refundedAt": null,
+      "receiptUrl": null
     }
   ]
 }
@@ -597,9 +601,11 @@ Authorization: Bearer {access_token}
       "id": 789,
       "amount": 100000,
       "method": "CARD",
+      "channel": "ONSITE",
       "status": "REFUNDED",
       "paidAt": "2025-01-10T14:30:00",
-      "refundedAt": "2025-01-15T10:00:00"
+      "refundedAt": "2025-01-15T10:00:00",
+      "receiptUrl": null
     }
   ]
 }
@@ -877,3 +883,367 @@ Authorization: Bearer {access_token}
   ]
 }
 ```
+
+---
+
+## 16. 결제 링크 생성
+
+**Endpoint**: `POST /api/v1/invoices/:invoiceId/payment-links`
+
+**설명**: 청구서에 대한 PG 결제 링크를 생성하고 SMS를 발송합니다.
+
+**Request**:
+```http
+POST /api/v1/invoices/0J5FX8XNCSRPQ/payment-links?dojangId=0J5FX8XNCSRPT HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+```
+
+**Query Parameters**:
+
+|파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+
+**Response** (201 Created):
+```json
+{
+  "token": "abc123def456",
+  "expiresAt": "2026-02-17T10:00:00"
+}
+```
+
+**Response Fields**:
+
+|필드 | 타입 | 설명 |
+|------|------|------|
+| token | string | 결제 링크 토큰 |
+| expiresAt | datetime | 결제 링크 만료 일시 |
+
+---
+
+## 17. 결제 링크 일괄 생성
+
+**Endpoint**: `POST /api/v1/invoices/payment-links/batch`
+
+**설명**: 여러 청구서에 대한 PG 결제 링크를 일괄 생성하고 SMS를 발송합니다.
+
+**Request**:
+```http
+POST /api/v1/invoices/payment-links/batch?dojangId=0J5FX8XNCSRPT HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+Content-Type: application/json
+
+{
+  "invoiceIds": ["0J5FX8XNCSRPQ", "0J5FX8XNCSRPR", "0J5FX8XNCSRPS"]
+}
+```
+
+**Query Parameters**:
+
+|파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+
+**Request Body**:
+
+|필드 | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| invoiceIds | array | ✅ | 청구서 ID 목록 |
+
+**Response** (201 Created):
+```json
+[
+  {
+    "token": "abc123def456",
+    "expiresAt": "2026-02-17T10:00:00"
+  },
+  {
+    "token": "ghi789jkl012",
+    "expiresAt": "2026-02-17T10:00:00"
+  }
+]
+```
+
+---
+
+## 18. 결제 페이지 정보 조회
+
+**Endpoint**: `GET /api/v1/pay/:token`
+
+**설명**: 결제 링크 토큰으로 결제 페이지에 표시할 정보를 조회합니다. **인증 불필요**.
+
+**Request**:
+```http
+GET /api/v1/pay/abc123def456 HTTP/1.1
+Host: api.example.com
+```
+
+**Response** (200 OK):
+```json
+{
+  "invoiceId": "0J5FX8XNCSRPQ",
+  "studentName": "홍길동",
+  "billingYearMonth": "2026-02",
+  "totalAmount": 150000,
+  "remainingAmount": 100000,
+  "dojangName": "무적태권도",
+  "clientKey": "test_ck_xxx",
+  "orderId": "ORDER-0J5FX8XNCSRPQ"
+}
+```
+
+**Response Fields**:
+
+|필드 | 타입 | 설명 |
+|------|------|------|
+| invoiceId | string | 청구서 ID |
+| studentName | string | 원생 이름 |
+| billingYearMonth | string | 청구 연월 |
+| totalAmount | decimal | 총 청구 금액 |
+| remainingAmount | decimal | 남은 금액 |
+| dojangName | string | 도장 이름 |
+| clientKey | string | PG 클라이언트 키 |
+| orderId | string | 주문 ID |
+
+---
+
+## 19. PG 결제 승인
+
+**Endpoint**: `POST /api/v1/pay/:token/confirm`
+
+**설명**: PG 결제를 승인합니다. **인증 불필요**.
+
+**Request**:
+```http
+POST /api/v1/pay/abc123def456/confirm HTTP/1.1
+Host: api.example.com
+Content-Type: application/json
+
+{
+  "paymentKey": "toss_payment_key_xxx",
+  "orderId": "ORDER-0J5FX8XNCSRPQ",
+  "amount": 100000
+}
+```
+
+**Request Body**:
+
+|필드 | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| paymentKey | string | ✅ | PG사 발급 결제 키 |
+| orderId | string | ✅ | 주문 ID |
+| amount | decimal | ✅ | 결제 금액 (양수) |
+
+**Response** (200 OK):
+```json
+{
+  "paymentId": "0J5FX8XNCSRPQ",
+  "paymentKey": "toss_payment_key_xxx",
+  "orderId": "ORDER-0J5FX8XNCSRPQ",
+  "amount": 100000,
+  "pgMethod": "카드",
+  "receiptUrl": "https://dashboard.tosspayments.com/receipts/xxx"
+}
+```
+
+**Response Fields**:
+
+|필드 | 타입 | 설명 |
+|------|------|------|
+| paymentId | string | 수납 ID |
+| paymentKey | string | PG사 결제 키 |
+| orderId | string | 주문 ID |
+| amount | decimal | 결제 금액 |
+| pgMethod | string | PG 결제 수단 (카드, 계좌이체 등) |
+| receiptUrl | string | 영수증 URL |
+
+---
+
+## 20. 환불 요청
+
+**Endpoint**: `POST /api/v1/payments/:paymentId/refunds`
+
+**설명**: PG 결제에 대한 환불을 요청합니다.
+
+**Request**:
+```http
+POST /api/v1/payments/0J5FX8XNCSRPQ/refunds?dojangId=0J5FX8XNCSRPT HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+Content-Type: application/json
+
+{
+  "amount": 100000,
+  "reason": "원생 탈퇴로 인한 환불"
+}
+```
+
+**Query Parameters**:
+
+|파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+
+**Request Body**:
+
+|필드 | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| amount | decimal | ✅ | 환불 금액 (양수) |
+| reason | string | ✅ | 환불 사유 (최대 200자) |
+
+**Response** (201 Created):
+```json
+{
+  "id": "0J5FX8XNCSRPQ",
+  "amount": 100000,
+  "reason": "원생 탈퇴로 인한 환불",
+  "status": "COMPLETED",
+  "completedAt": "2026-02-16T10:00:00"
+}
+```
+
+**Response Fields**:
+
+|필드 | 타입 | 설명 |
+|------|------|------|
+| id | string | 환불 ID |
+| amount | decimal | 환불 금액 |
+| reason | string | 환불 사유 |
+| status | RefundStatus | 환불 상태 (PENDING, COMPLETED, FAILED) |
+| completedAt | datetime | 환불 완료 일시 (null 가능) |
+
+---
+
+## 21. 서브몰 등록
+
+**Endpoint**: `POST /api/v1/sub-merchants`
+
+**설명**: 도장의 PG 서브몰(정산 계좌)을 등록합니다.
+
+**Request**:
+```http
+POST /api/v1/sub-merchants?dojangId=0J5FX8XNCSRPT HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+Content-Type: application/json
+
+{
+  "feeRate": 3.5,
+  "bankCode": "004",
+  "accountNumber": "1234567890123",
+  "accountHolder": "홍관장"
+}
+```
+
+**Query Parameters**:
+
+|파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+
+**Request Body**:
+
+|필드 | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| feeRate | decimal | ✅ | 수수료율 |
+| bankCode | string | ✅ | 은행 코드 (최대 10자) |
+| accountNumber | string | ✅ | 계좌번호 (최대 200자) |
+| accountHolder | string | ✅ | 예금주명 (최대 50자) |
+
+**Response** (201 Created):
+```json
+{
+  "id": "0J5FX8XNCSRPQ",
+  "dojangId": "0J5FX8XNCSRPT",
+  "status": "PENDING",
+  "feeRate": 3.5,
+  "bankCode": "004",
+  "maskedAccountNumber": "*********0123",
+  "accountHolder": "홍관장"
+}
+```
+
+**Response Fields**:
+
+|필드 | 타입 | 설명 |
+|------|------|------|
+| id | string | 서브몰 ID |
+| dojangId | string | 도장 ID |
+| status | SubMerchantStatus | 서브몰 상태 (PENDING, ACTIVE, REJECTED, SUSPENDED) |
+| feeRate | decimal | 수수료율 |
+| bankCode | string | 은행 코드 |
+| maskedAccountNumber | string | 마스킹된 계좌번호 |
+| accountHolder | string | 예금주명 |
+
+---
+
+## 22. 서브몰 조회
+
+**Endpoint**: `GET /api/v1/sub-merchants/:dojangId`
+
+**설명**: 도장의 서브몰 정보를 조회합니다.
+
+**Request**:
+```http
+GET /api/v1/sub-merchants/0J5FX8XNCSRPT HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+```
+
+**Response** (200 OK):
+```json
+{
+  "id": "0J5FX8XNCSRPQ",
+  "dojangId": "0J5FX8XNCSRPT",
+  "status": "ACTIVE",
+  "feeRate": 3.5,
+  "bankCode": "004",
+  "maskedAccountNumber": "*********0123",
+  "accountHolder": "홍관장"
+}
+```
+
+---
+
+## 23. 서브몰 상태 변경
+
+**Endpoint**: `PATCH /api/v1/sub-merchants/:dojangId/status`
+
+**설명**: 서브몰의 상태를 변경합니다.
+
+**Request**:
+```http
+PATCH /api/v1/sub-merchants/0J5FX8XNCSRPT/status HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+Content-Type: application/json
+
+{
+  "status": "ACTIVE"
+}
+```
+
+**Request Body**:
+
+|필드 | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| status | SubMerchantStatus | ✅ | 변경할 상태 (PENDING, ACTIVE, REJECTED, SUSPENDED) |
+
+**Response** (200 OK):
+```json
+{
+  "id": "0J5FX8XNCSRPQ",
+  "dojangId": "0J5FX8XNCSRPT",
+  "status": "ACTIVE",
+  "feeRate": 3.5,
+  "bankCode": "004",
+  "maskedAccountNumber": "*********0123",
+  "accountHolder": "홍관장"
+}
+```
+
+---
+
+**Last Updated**: 2026-02-16

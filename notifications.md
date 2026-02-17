@@ -1,234 +1,544 @@
-# API: 알림 관리 (Notifications)
+# API: 메시지 관리 (Messages)
 
-> **⚠️ 미구현**: 이 문서의 API는 아직 백엔드에 구현되지 않았습니다. MVP 2차에서 구현 예정입니다.
-
-**Domain**: Push 알림 및 SMS 관리
-**Base Path**: `/api/v1/notifications`
+**Domain**: SMS/문자 기반 메시지 관리 (자동 알림 + 단체 문자) <br>
+**Base Path**: `/api/v1`
 
 ---
 
 ## 엔드포인트 목록
 
+### 자동 알림 (Notifications)
 | 메서드 | 경로 | 설명 | 권한 |
 |--------|------|------|------|
-| POST | `/push/register` | Push Token 등록 | guardian (학부모) |
-| POST | `/push/send` | Push 알림 발송 | 관장/사범 |
-| GET | `/push/history` | Push 알림 이력 조회 | 관장/사범/guardian |
-| GET | `/push/failed` | 실패한 알림 목록 조회 | 관장/사범 |
-| POST | `/push/retry/:id` | 실패한 알림 재전송 | 관장/사범 |
-| GET | `/push/stats` | 알림 통계 조회 | 관장/사범 |
-| PATCH | `/push/preferences` | 알림 설정 변경 | guardian (학부모) |
+| GET | `/notifications/timeline` | 자동 발송 타임라인 조회 | 관장/사범 |
+| GET | `/notifications/monthly-usage` | 월별 메시지 사용량 조회 | 관장/사범 |
+
+### 단체 문자 (Broadcasts)
+| 메서드 | 경로 | 설명 | 권한 |
+|--------|------|------|------|
+| POST | `/broadcasts` | 단체 문자 발송 생성 | 관장/사범 |
+| GET | `/broadcasts` | 단체 발송 목록 조회 | 관장/사범 |
+| GET | `/broadcasts/:broadcastId` | 단체 발송 상세 조회 | 관장/사범 |
+| GET | `/broadcasts/:broadcastId/recipients` | 수신자 상태 목록 조회 | 관장/사범 |
+| POST | `/broadcasts/preview-recipients` | 수신 대상 미리보기 | 관장/사범 |
+| POST | `/broadcasts/:broadcastId/resend-failed` | 실패 메시지 재발송 | 관장/사범 |
+
+### 개별 메시지 (Messages)
+| 메서드 | 경로 | 설명 | 권한 |
+|--------|------|------|------|
+| GET | `/messages` | 내 메시지 목록 조회 | guardian (학부모) |
+| GET | `/messages/:messageId` | 메시지 상세 조회 | guardian (학부모) |
+| GET | `/messages/:messageId/attempts` | 발송 시도 이력 조회 | guardian (학부모) |
 
 ---
 
-## 1. Push Token 등록
+## 1. 자동 발송 타임라인 조회
 
-**Endpoint**: `POST /api/v1/notifications/push/register`
+**Endpoint**: `GET /api/v1/notifications/timeline`
 
-**설명**: 학부모 앱의 Expo Push Token을 등록합니다.
+**설명**: 날짜 네비게이션 + 유형 필터를 지원하는 자동 발송 타임라인을 조회합니다.
 
 **Request**:
 ```http
-POST /api/v1/notifications/push/register HTTP/1.1
+GET /api/v1/notifications/timeline?dojangId=0J5FX8XNCSRPQ&date=2026-02-15&messageType=ATTENDANCE_CHECKIN&page=0&size=30 HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+```
+
+**Query Parameters**:
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+| date | date | ❌ | 조회 날짜 (yyyy-MM-dd, 기본: 오늘) |
+| messageType | string | ❌ | 메시지 유형 필터 (null이면 전체) |
+| page | integer | ❌ | 페이지 번호 (기본: 0) |
+| size | integer | ❌ | 페이지당 개수 (기본: 30) |
+| sort | string | ❌ | 정렬 (기본: createdAt,DESC) |
+
+**Response** (200 OK):
+```json
+{
+  "content": [
+    {
+      "id": "0J5FX8XNCSRPQ",
+      "guardianName": "김어머니",
+      "studentName": "홍길동",
+      "title": "홍길동 출석 알림",
+      "messageType": "ATTENDANCE_CHECKIN",
+      "messageTypeLabel": "출석 알림",
+      "status": "ACCEPTED",
+      "createdAt": "2026-02-15T19:03:01",
+      "sentAt": "2026-02-15T19:03:05"
+    }
+  ],
+  "pageable": { ... },
+  "totalElements": 85,
+  "totalPages": 3
+}
+```
+
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| id | string | 메시지 ID (TSID) |
+| guardianName | string | 수신자(보호자) 이름 |
+| studentName | string | 관련 원생 이름 |
+| title | string | 메시지 제목 |
+| messageType | string | 메시지 유형 |
+| messageTypeLabel | string | 메시지 유형 한글 라벨 |
+| status | string | 발송 상태 (PENDING, PROCESSING, ACCEPTED, DEAD) |
+| createdAt | datetime | 생성 일시 |
+| sentAt | datetime | 발송 완료 일시 (null 가능) |
+
+---
+
+## 2. 월별 메시지 사용량 조회
+
+**Endpoint**: `GET /api/v1/notifications/monthly-usage`
+
+**설명**: 월별 메시지 사용량 통계를 조회합니다 (자동 알림 + 단체 문자 합산).
+
+**Request**:
+```http
+GET /api/v1/notifications/monthly-usage?dojangId=0J5FX8XNCSRPQ&yearMonth=2026-02 HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+```
+
+**Query Parameters**:
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+| yearMonth | string | ❌ | 조회 월 (yyyy-MM, 기본: 현재 월) |
+
+**Response** (200 OK):
+```json
+{
+  "totalCount": 1250,
+  "autoCount": 1100,
+  "broadcastCount": 150
+}
+```
+
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| totalCount | long | 총 메시지 발송 건수 |
+| autoCount | long | 자동 알림 발송 건수 |
+| broadcastCount | long | 단체 문자 발송 건수 |
+
+---
+
+## 3. 단체 문자 발송 생성
+
+**Endpoint**: `POST /api/v1/broadcasts`
+
+**설명**: 단체 문자를 발송합니다.
+
+**Request**:
+```http
+POST /api/v1/broadcasts?dojangId=0J5FX8XNCSRPQ HTTP/1.1
 Host: api.example.com
 Authorization: Bearer {access_token}
 Content-Type: application/json
 
 {
-  "pushToken": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]",
-  "deviceType": "ios"
+  "title": "도장 휴무 안내",
+  "body": "11월 5일(일)은 도장 휴무입니다.",
+  "channel": "SMS",
+  "recipientType": "ALL",
+  "sectionIds": null,
+  "divisionIds": null,
+  "studentIds": null
 }
 ```
 
+**Query Parameters**:
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+
 **Request Body**:
 
-|필드 | 타입 | 필수 | 설명 |
+| 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
-| pushToken | string | ✅ | Expo Push Token |
-| deviceType | ENUM | ✅ | ios, android |
+| title | string | ✅ | 메시지 제목 |
+| body | string | ✅ | 메시지 본문 (최대 2000자) |
+| channel | MessageChannel | ❌ | 발송 채널 (SMS, KAKAO, EXPO_PUSH / 기본: SMS) |
+| recipientType | RecipientType | ✅ | 수신 대상 유형 (ALL, SECTION, DIVISION, INDIVIDUAL) |
+| sectionIds | array | ❌ | recipientType=SECTION 시 수련부 ID 목록 |
+| divisionIds | array | ❌ | recipientType=DIVISION 시 수련반 ID 목록 |
+| studentIds | array | ❌ | recipientType=INDIVIDUAL 시 원생 ID 목록 |
+
+**Response** (201 Created):
+```json
+{
+  "broadcastId": "0J5FX8XNCSRPQ",
+  "totalCount": 150,
+  "skippedCount": 3,
+  "status": "CREATED"
+}
+```
+
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| broadcastId | string | 생성된 발송 ID (TSID) |
+| totalCount | integer | 총 발송 대상 건수 |
+| skippedCount | integer | 건너뛴 건수 (보호자/연락처 없음) |
+| status | string | 발송 상태 (CREATED) |
+
+**Business Logic**:
+1. recipientType에 따라 대상 학부모 목록 조회
+2. 보호자 미등록, 연락처 없는 원생은 skipped 처리
+3. MessageBroadcast + MessageDispatch 레코드 생성
+4. 백그라운드 스케줄러(MessageDispatchWorker)가 발송 처리
+
+---
+
+## 4. 단체 발송 목록 조회
+
+**Endpoint**: `GET /api/v1/broadcasts`
+
+**설명**: 도장의 단체 발송 목록을 조회합니다.
+
+**Request**:
+```http
+GET /api/v1/broadcasts?dojangId=0J5FX8XNCSRPQ&page=0&size=20 HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+```
+
+**Query Parameters**:
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+| page | integer | ❌ | 페이지 번호 (기본: 0) |
+| size | integer | ❌ | 페이지당 개수 (기본: 20) |
+| sort | string | ❌ | 정렬 (기본: createdAt,DESC) |
 
 **Response** (200 OK):
 ```json
 {
-  "data": {
-    "guardianId": "g-123",
-    "pushToken": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]",
-    "deviceType": "ios",
-    "isActive": true,
-    "registeredAt": "2025-11-02T10:00:00Z"
-  }
+  "content": [
+    {
+      "id": "0J5FX8XNCSRPQ",
+      "title": "도장 휴무 안내",
+      "channel": "SMS",
+      "recipientType": "ALL",
+      "totalCount": 150,
+      "skippedCount": 3,
+      "acceptedCount": 145,
+      "failedCount": 2,
+      "pendingCount": 0,
+      "status": "COMPLETED",
+      "createdAt": "2026-02-10T10:00:00"
+    }
+  ],
+  "pageable": { ... },
+  "totalElements": 25,
+  "totalPages": 2
 }
 ```
 
-**Business Logic**:
-1. JWT에서 guardian_id 추출
-2. GUARDIAN 테이블의 push_token 업데이트
-3. 기존 token은 비활성화 (새로운 token만 유효)
-4. is_push_enabled=true로 자동 설정
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| id | string | 발송 ID (TSID) |
+| title | string | 메시지 제목 |
+| channel | MessageChannel | 발송 채널 (SMS, KAKAO, EXPO_PUSH) |
+| recipientType | RecipientType | 수신 대상 유형 (ALL, SECTION, DIVISION, INDIVIDUAL) |
+| totalCount | integer | 총 발송 대상 건수 |
+| skippedCount | integer | 건너뛴 건수 |
+| acceptedCount | long | 발송 성공 건수 |
+| failedCount | long | 발송 실패 건수 |
+| pendingCount | long | 대기 중 건수 |
+| status | string | 발송 상태 (CREATED, DISPATCHING, COMPLETED, PARTIAL_FAILED) |
+| createdAt | datetime | 생성 일시 |
 
 ---
 
-## 2. Push 알림 발송
+## 5. 단체 발송 상세 조회
 
-**Endpoint**: `POST /api/v1/notifications/push/send`
+**Endpoint**: `GET /api/v1/broadcasts/:broadcastId`
 
-**설명**: 관장/사범이 수동으로 Push 알림을 발송합니다 (공지사항 등).
+**설명**: 특정 단체 발송의 상세 정보를 조회합니다.
 
 **Request**:
 ```http
-POST /api/v1/notifications/push/send HTTP/1.1
+GET /api/v1/broadcasts/0J5FX8XNCSRPQ?dojangId=0J5FX8XNCSRPT HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+```
+
+**Query Parameters**:
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+
+**Response** (200 OK):
+```json
+{
+  "id": "0J5FX8XNCSRPQ",
+  "title": "도장 휴무 안내",
+  "body": "11월 5일(일)은 도장 휴무입니다.",
+  "channel": "SMS",
+  "recipientType": "ALL",
+  "totalCount": 150,
+  "skippedCount": 3,
+  "acceptedCount": 145,
+  "failedCount": 2,
+  "pendingCount": 0,
+  "status": "COMPLETED",
+  "sentByUserName": "김관장",
+  "createdAt": "2026-02-10T10:00:00"
+}
+```
+
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| id | string | 발송 ID (TSID) |
+| title | string | 메시지 제목 |
+| body | string | 메시지 본문 |
+| channel | MessageChannel | 발송 채널 |
+| recipientType | RecipientType | 수신 대상 유형 |
+| totalCount | integer | 총 발송 대상 건수 |
+| skippedCount | integer | 건너뛴 건수 |
+| acceptedCount | long | 발송 성공 건수 |
+| failedCount | long | 발송 실패 건수 |
+| pendingCount | long | 대기 중 건수 |
+| status | string | 발송 상태 |
+| sentByUserName | string | 발송 요청자 이름 |
+| createdAt | datetime | 생성 일시 |
+
+---
+
+## 6. 수신자 상태 목록 조회
+
+**Endpoint**: `GET /api/v1/broadcasts/:broadcastId/recipients`
+
+**설명**: 특정 단체 발송의 수신자별 발송 상태를 조회합니다.
+
+**Request**:
+```http
+GET /api/v1/broadcasts/0J5FX8XNCSRPQ/recipients?dojangId=0J5FX8XNCSRPT&status=ACCEPTED&page=0&size=20 HTTP/1.1
+Host: api.example.com
+Authorization: Bearer {access_token}
+```
+
+**Query Parameters**:
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
+| status | MessageStatus | ❌ | 상태 필터 (PENDING, PROCESSING, ACCEPTED, DEAD / null이면 전체) |
+| page | integer | ❌ | 페이지 번호 (기본: 0) |
+| size | integer | ❌ | 페이지당 개수 (기본: 20) |
+| sort | string | ❌ | 정렬 (기본: createdAt,DESC) |
+
+**Response** (200 OK):
+```json
+{
+  "content": [
+    {
+      "guardianId": "0J5FX8XNCSRPY",
+      "guardianName": "김어머니",
+      "phone": "010-1234-5678",
+      "studentName": "홍길동",
+      "messageStatus": "ACCEPTED",
+      "sentAt": "2026-02-10T10:00:05"
+    }
+  ],
+  "pageable": { ... },
+  "totalElements": 150,
+  "totalPages": 8
+}
+```
+
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| guardianId | string | 보호자 ID (TSID) |
+| guardianName | string | 보호자 이름 |
+| phone | string | 수신 전화번호 |
+| studentName | string | 관련 원생 이름 |
+| messageStatus | string | 발송 상태 (PENDING, PROCESSING, ACCEPTED, DEAD) |
+| sentAt | datetime | 발송 완료 일시 (null 가능) |
+
+---
+
+## 7. 수신 대상 미리보기
+
+**Endpoint**: `POST /api/v1/broadcasts/preview-recipients`
+
+**설명**: 단체 문자 발송 전 예상 수신자 수와 제외 정보를 미리보기합니다.
+
+**Request**:
+```http
+POST /api/v1/broadcasts/preview-recipients?dojangId=0J5FX8XNCSRPQ HTTP/1.1
 Host: api.example.com
 Authorization: Bearer {access_token}
 Content-Type: application/json
 
 {
   "recipientType": "ALL",
-  "title": "도장 휴무 안내",
-  "message": "11월 5일(일)은 도장 휴무입니다.",
-  "priority": "NORMAL"
+  "sectionIds": null,
+  "divisionIds": null,
+  "studentIds": null
 }
 ```
+
+**Query Parameters**:
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 도장 ID |
 
 **Request Body**:
 
-|필드 | 타입 | 필수 | 설명 |
+| 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
-| recipientType | ENUM | ✅ | ALL (전체), STUDENT (특정 원생의 학부모), DIVISION (특정 반) |
-| studentIds | array | ❌ | recipientType=STUDENT 시 필수 |
-| classIds | array | ❌ | recipientType=CLASS 시 필수 |
-| title | string | ✅ | 알림 제목 (1-100자) |
-| message | string | ✅ | 알림 내용 (1-500자) |
-| priority | ENUM | ❌ | HIGH, NORMAL (기본: NORMAL) |
+| recipientType | RecipientType | ✅ | 수신 대상 유형 (ALL, SECTION, DIVISION, INDIVIDUAL) |
+| sectionIds | array | ❌ | 수련부 ID 목록 |
+| divisionIds | array | ❌ | 수련반 ID 목록 |
+| studentIds | array | ❌ | 원생 ID 목록 |
 
-**Response** (201 Created):
+**Response** (200 OK):
 ```json
 {
-  "data": {
-    "notificationId": "noti-123",
-    "recipientCount": 150,
-    "queuedCount": 150,
-    "priority": "NORMAL",
-    "createdAt": "2025-11-02T10:00:00Z"
-  }
+  "totalStudents": 200,
+  "totalGuardians": 180,
+  "skippedNoGuardian": 15,
+  "skippedNoPhone": 5,
+  "estimatedMessageCount": 180
 }
 ```
 
-**Business Logic**:
-1. JWT에서 tenant_id 추출
-2. recipientType에 따라 대상 학부모 목록 조회
-3. 주 보호자(is_primary=true) 우선 발송
-4. 주 보호자가 없으면 모든 학부모에게 발송
-5. MESSAGE_QUEUE에 레코드 생성 (status=PENDING, priority)
-6. 백그라운드 작업으로 발송 처리
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| totalStudents | integer | 대상 원생 수 |
+| totalGuardians | integer | 대상 보호자 수 (문자 수신 가능) |
+| skippedNoGuardian | integer | 보호자 미등록으로 제외된 원생 수 |
+| skippedNoPhone | integer | 연락처 없어 제외된 보호자 수 |
+| estimatedMessageCount | integer | 예상 발송 건수 |
 
 ---
 
-## 3. Push 알림 이력 조회 (관장/사범)
+## 8. 실패 메시지 재발송
 
-**Endpoint**: `GET /api/v1/notifications/push/history`
+**Endpoint**: `POST /api/v1/broadcasts/:broadcastId/resend-failed`
 
-**설명**: 도장에서 발송한 모든 Push 알림 이력을 조회합니다.
+**설명**: 특정 단체 발송에서 실패한 메시지를 재발송합니다.
 
 **Request**:
 ```http
-GET /api/v1/notifications/push/history?page=1&limit=20&status=SENT HTTP/1.1
+POST /api/v1/broadcasts/0J5FX8XNCSRPQ/resend-failed?dojangId=0J5FX8XNCSRPT HTTP/1.1
 Host: api.example.com
 Authorization: Bearer {access_token}
 ```
 
 **Query Parameters**:
 
-|파라미터 | 타입 | 필수 | 설명 |
+| 파라미터 | 타입 | 필수 | 설명 |
 |----------|------|------|------|
-| page | integer | ❌ | 페이지 번호 (기본: 1) |
-| limit | integer | ❌ | 페이지당 개수 (기본: 20) |
-| status | ENUM | ❌ | PENDING, PROCESSING, SENT, FAILED |
-| startDate | date | ❌ | 시작 날짜 (YYYY-MM-DD) |
-| endDate | date | ❌ | 종료 날짜 (YYYY-MM-DD) |
+| dojangId | string | ✅ | 도장 ID |
 
 **Response** (200 OK):
 ```json
 {
-  "data": [
-    {
-      "id": "noti-123",
-      "type": "ANNOUNCEMENT",
-      "title": "도장 휴무 안내",
-      "message": "11월 5일(일)은 도장 휴무입니다.",
-      "recipientCount": 150,
-      "sentCount": 148,
-      "failedCount": 2,
-      "status": "SENT",
-      "priority": "NORMAL",
-      "createdAt": "2025-11-02T10:00:00Z",
-      "sentAt": "2025-11-02T10:00:05Z"
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 20,
-    "total": 50,
-    "totalPages": 3
-  }
+  "resendCount": 5
 }
 ```
 
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| resendCount | integer | 재발송 대상 건수 |
+
+**Business Logic**:
+1. 해당 발송의 DEAD 상태 메시지를 PENDING으로 변경
+2. 재시도 카운터 초기화
+3. MessageDispatchWorker가 백그라운드에서 재발송 처리
+
 ---
 
-## 4. Push 알림 이력 조회 (학부모)
+## 9. 내 메시지 목록 조회
 
-**Endpoint**: `GET /api/v1/notifications/push/history`
+**Endpoint**: `GET /api/v1/messages`
 
-**설명**: 학부모 자신이 받은 Push 알림 이력을 조회합니다.
+**설명**: 보호자 본인이 수신한 메시지 목록을 조회합니다.
 
 **Request**:
 ```http
-GET /api/v1/notifications/push/history?page=1&limit=20 HTTP/1.1
+GET /api/v1/messages?status=ACCEPTED&page=0&size=20 HTTP/1.1
 Host: api.example.com
 Authorization: Bearer {access_token}
 ```
 
+**Query Parameters**:
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| status | MessageStatus | ❌ | 상태 필터 (PENDING, PROCESSING, ACCEPTED, DEAD / null이면 전체) |
+| page | integer | ❌ | 페이지 번호 (기본: 0) |
+| size | integer | ❌ | 페이지당 개수 (기본: 20) |
+
 **Response** (200 OK):
 ```json
 {
-  "data": [
+  "content": [
     {
-      "id": "noti-123",
-      "type": "ATTENDANCE",
+      "id": "0J5FX8XNCSRPQ",
+      "messageType": "ATTENDANCE_CHECKIN",
+      "channel": "SMS",
+      "status": "ACCEPTED",
       "title": "홍길동 출석 알림",
-      "message": "홍길동 학생이 출석했습니다. (19:03)",
-      "studentName": "홍길동",
-      "status": "SENT",
-      "isRead": true,
-      "receivedAt": "2025-11-02T19:03:01Z",
-      "readAt": "2025-11-02T19:05:00Z"
+      "createdAt": "2026-02-15T19:03:01"
     }
   ],
-  "pagination": {
-    "page": 1,
-    "limit": 20,
-    "total": 150,
-    "totalPages": 8
-  }
+  "pageable": { ... },
+  "totalElements": 150,
+  "totalPages": 8
 }
 ```
 
-**Business Logic**:
-- JWT에서 guardian_id 추출
-- 해당 학부모가 수신한 알림만 조회
-- type: ATTENDANCE (출석/퇴관), PAYMENT (납부), ANNOUNCEMENT (공지)
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| id | string | 메시지 ID (TSID) |
+| messageType | MessageType | 메시지 유형 (ATTENDANCE_CHECKIN, ATTENDANCE_CHECKOUT, PAYMENT, ANNOUNCEMENT) |
+| channel | MessageChannel | 발송 채널 (SMS, KAKAO, EXPO_PUSH) |
+| status | MessageStatus | 발송 상태 (PENDING, PROCESSING, ACCEPTED, DEAD) |
+| title | string | 메시지 제목 |
+| createdAt | datetime | 생성 일시 |
 
 ---
 
-## 5. 실패한 알림 목록 조회
+## 10. 메시지 상세 조회
 
-**Endpoint**: `GET /api/v1/notifications/push/failed`
+**Endpoint**: `GET /api/v1/messages/:messageId`
 
-**설명**: 발송 실패한 Push 알림 목록을 조회합니다.
+**설명**: 특정 메시지의 상세 정보를 조회합니다.
 
 **Request**:
 ```http
-GET /api/v1/notifications/push/failed HTTP/1.1
+GET /api/v1/messages/0J5FX8XNCSRPQ HTTP/1.1
 Host: api.example.com
 Authorization: Bearer {access_token}
 ```
@@ -236,241 +546,143 @@ Authorization: Bearer {access_token}
 **Response** (200 OK):
 ```json
 {
-  "data": [
-    {
-      "id": "noti-456",
-      "type": "ATTENDANCE",
-      "title": "김철수 출석 알림",
-      "message": "김철수 학생이 출석했습니다. (19:05)",
-      "guardianName": "김어머니",
-      "guardianPhone": "010-9999-8888",
-      "status": "FAILED",
-      "failureReason": "INVALID_TOKEN",
-      "retryCount": 3,
-      "createdAt": "2025-11-02T19:05:00Z",
-      "lastAttemptAt": "2025-11-02T19:05:10Z"
-    }
-  ]
+  "id": "0J5FX8XNCSRPQ",
+  "messageType": "ATTENDANCE_CHECKIN",
+  "channel": "SMS",
+  "status": "ACCEPTED",
+  "title": "홍길동 출석 알림",
+  "body": "홍길동 학생이 출석했습니다. (19:03)",
+  "failedCount": 0,
+  "errorMessage": null,
+  "vendorMessageId": "vendor-msg-123",
+  "createdAt": "2026-02-15T19:03:01",
+  "acceptedAt": "2026-02-15T19:03:05"
 }
 ```
 
-**Failure Reasons**:
-- `INVALID_TOKEN`: Push Token이 유효하지 않음
-- `DEVICE_NOT_REGISTERED`: 기기가 등록되지 않음
-- `TIMEOUT`: 발송 시간 초과
-- `RATE_LIMIT_EXCEEDED`: Expo API 제한 초과
+**Response Fields**:
 
-**Business Logic**:
-- status=FAILED인 알림만 조회
-- failureReason별로 그룹화하여 표시 가능
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| id | string | 메시지 ID (TSID) |
+| messageType | MessageType | 메시지 유형 |
+| channel | MessageChannel | 발송 채널 |
+| status | MessageStatus | 발송 상태 |
+| title | string | 메시지 제목 |
+| body | string | 메시지 본문 |
+| failedCount | integer | 실패 횟수 |
+| errorMessage | string | 오류 메시지 (null 가능) |
+| vendorMessageId | string | 외부 벤더 메시지 ID (null 가능) |
+| createdAt | datetime | 생성 일시 |
+| acceptedAt | datetime | 발송 완료 일시 (null 가능) |
 
 ---
 
-## 6. 실패한 알림 재전송
+## 11. 발송 시도 이력 조회
 
-**Endpoint**: `POST /api/v1/notifications/push/retry/:id`
+**Endpoint**: `GET /api/v1/messages/:messageId/attempts`
 
-**설명**: 실패한 Push 알림을 재전송합니다.
+**설명**: 특정 메시지의 발송 시도 이력을 조회합니다.
 
 **Request**:
 ```http
-POST /api/v1/notifications/push/retry/noti-456 HTTP/1.1
+GET /api/v1/messages/0J5FX8XNCSRPQ/attempts HTTP/1.1
 Host: api.example.com
 Authorization: Bearer {access_token}
 ```
 
 **Response** (200 OK):
 ```json
-{
-  "data": {
-    "id": "noti-456",
-    "status": "PROCESSING",
-    "retryCount": 4,
-    "retriedAt": "2025-11-02T10:30:00Z"
+[
+  {
+    "id": 1,
+    "attemptNumber": 1,
+    "channel": "SMS",
+    "status": "FAILED",
+    "vendorMessageId": null,
+    "errorCode": "TIMEOUT",
+    "errorMessage": "발송 시간 초과",
+    "startedAt": "2026-02-15T19:03:01",
+    "completedAt": "2026-02-15T19:03:31"
+  },
+  {
+    "id": 2,
+    "attemptNumber": 2,
+    "channel": "SMS",
+    "status": "SUCCESS",
+    "vendorMessageId": "vendor-msg-123",
+    "errorCode": null,
+    "errorMessage": null,
+    "startedAt": "2026-02-15T19:05:01",
+    "completedAt": "2026-02-15T19:05:03"
   }
-}
+]
 ```
 
-**Business Logic**:
-1. MESSAGE_QUEUE의 status를 PROCESSING으로 변경
-2. retry_count 증가
-3. 백그라운드 작업으로 재발송 처리
-4. failureReason=INVALID_TOKEN인 경우 재발송 제외
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| id | long | 시도 ID |
+| attemptNumber | integer | 시도 순번 |
+| channel | MessageChannel | 발송 채널 |
+| status | AttemptStatus | 시도 상태 (IN_PROGRESS, SUCCESS, FAILED) |
+| vendorMessageId | string | 외부 벤더 메시지 ID (null 가능) |
+| errorCode | string | 오류 코드 (null 가능) |
+| errorMessage | string | 오류 메시지 (null 가능) |
+| startedAt | datetime | 시도 시작 일시 |
+| completedAt | datetime | 시도 완료 일시 (null 가능) |
 
 ---
 
-## 7. 알림 통계 조회
+## Enum 정의
 
-**Endpoint**: `GET /api/v1/notifications/push/stats`
+### MessageType (메시지 유형)
+| 값 | 설명 | 우선순위 |
+|----|------|----------|
+| ATTENDANCE_CHECKIN | 출석 알림 | 10 (높음) |
+| ATTENDANCE_CHECKOUT | 퇴관 알림 | 10 (높음) |
+| PAYMENT | 납부 알림 | 20 |
+| ANNOUNCEMENT | 공지사항 | 30 (낮음) |
 
-**설명**: Push 알림 발송 통계를 조회합니다.
+### MessageChannel (발송 채널)
+| 값 | 설명 |
+|----|------|
+| SMS | 문자 메시지 |
+| KAKAO | 카카오 알림톡 |
+| EXPO_PUSH | Expo Push 알림 |
 
-**Request**:
-```http
-GET /api/v1/notifications/push/stats?period=today HTTP/1.1
-Host: api.example.com
-Authorization: Bearer {access_token}
-```
+### MessageStatus (메시지 상태)
+| 값 | 설명 |
+|----|------|
+| PENDING | 발송 대기 |
+| PROCESSING | 발송 중 |
+| ACCEPTED | 발송 완료 |
+| DEAD | 최종 실패 (재시도 소진) |
 
-**Query Parameters**:
+### MessageBroadcastStatus (단체 발송 상태)
+| 값 | 설명 |
+|----|------|
+| CREATED | 생성됨 |
+| DISPATCHING | 발송 중 |
+| COMPLETED | 발송 완료 |
+| PARTIAL_FAILED | 부분 실패 |
 
-|파라미터 | 타입 | 필수 | 설명 |
-|----------|------|------|------|
-| period | ENUM | ❌ | today, week, month (기본: today) |
+### RecipientType (수신 대상 유형)
+| 값 | 설명 |
+|----|------|
+| ALL | 전체 |
+| SECTION | 수련부 |
+| DIVISION | 수련반 |
+| INDIVIDUAL | 개별 원생 |
 
-**Response** (200 OK):
-```json
-{
-  "data": {
-    "period": "today",
-    "totalSent": 450,
-    "successCount": 445,
-    "failedCount": 5,
-    "successRate": 98.9,
-    "pendingCount": 15,
-    "byType": [
-      {
-        "type": "ATTENDANCE",
-        "count": 300,
-        "successCount": 298,
-        "failedCount": 2
-      },
-      {
-        "type": "PAYMENT",
-        "count": 50,
-        "successCount": 48,
-        "failedCount": 2
-      },
-      {
-        "type": "ANNOUNCEMENT",
-        "count": 100,
-        "successCount": 99,
-        "failedCount": 1
-      }
-    ],
-    "byFailureReason": [
-      {
-        "reason": "INVALID_TOKEN",
-        "count": 3
-      },
-      {
-        "reason": "TIMEOUT",
-        "count": 2
-      }
-    ]
-  }
-}
-```
-
-**Business Logic**:
-- `successRate`: (successCount / totalSent) × 100
-- period=today: 당일 00:00 ~ 현재 시각
-- period=week: 최근 7일
-- period=month: 최근 30일
+### AttemptStatus (발송 시도 상태)
+| 값 | 설명 |
+|----|------|
+| IN_PROGRESS | 진행 중 |
+| SUCCESS | 성공 |
+| FAILED | 실패 |
 
 ---
 
-## 8. 알림 설정 변경 (학부모)
-
-**Endpoint**: `PATCH /api/v1/notifications/push/preferences`
-
-**설명**: 학부모가 받을 알림 유형을 설정합니다.
-
-**Request**:
-```http
-PATCH /api/v1/notifications/push/preferences HTTP/1.1
-Host: api.example.com
-Authorization: Bearer {access_token}
-Content-Type: application/json
-
-{
-  "isPushEnabled": true,
-  "attendanceEnabled": true,
-  "paymentEnabled": true,
-  "announcementEnabled": false
-}
-```
-
-**Request Body**:
-
-|필드 | 타입 | 필수 | 설명 |
-|------|------|------|------|
-| isPushEnabled | boolean | ❌ | 전체 Push 알림 활성화 여부 |
-| attendanceEnabled | boolean | ❌ | 출석/퇴관 알림 수신 여부 |
-| paymentEnabled | boolean | ❌ | 납부 알림 수신 여부 |
-| announcementEnabled | boolean | ❌ | 공지사항 알림 수신 여부 |
-
-**Response** (200 OK):
-```json
-{
-  "data": {
-    "guardianId": "g-123",
-    "isPushEnabled": true,
-    "attendanceEnabled": true,
-    "paymentEnabled": true,
-    "announcementEnabled": false,
-    "updatedAt": "2025-11-02T10:00:00Z"
-  }
-}
-```
-
-**Business Logic**:
-1. JWT에서 guardian_id 추출
-2. GUARDIAN 테이블의 설정 컬럼 업데이트
-3. isPushEnabled=false 시 모든 알림 수신 중단
-4. 개별 알림 유형별로 on/off 가능
-
----
-
-## 자동 알림 발송 규칙
-
-### 1. 출석 체크 알림 (Priority: HIGH)
-- **발송 시점**: 출석 체크 후 1초 이내
-- **대상**: 주 보호자 우선, 없으면 모든 학부모
-- **재시도**: 3회 (1초, 2초, 4초 간격)
-- **내용**: "{학생명} 학생이 출석했습니다. ({시각})"
-
-### 2. 퇴관 알림 (Priority: HIGH)
-- **발송 시점**: 체크아웃 처리 후 1초 이내
-- **대상**: 주 보호자 우선, 없으면 모든 학부모
-- **재시도**: 3회 (1초, 2초, 4초 간격)
-- **내용**: "{학생명} 학생이 퇴관했습니다. ({시각})"
-
-### 3. 납부 완료 알림 (Priority: NORMAL)
-- **발송 시점**: 수납 기록 직후
-- **대상**: 주 보호자 우선, 없으면 모든 학부모
-- **재시도**: 1회 (1분 후)
-- **내용**: "{학생명} 학생의 {월}월 수련비가 납부되었습니다"
-
-### 4. 납부 기한 알림 (Priority: NORMAL)
-- **발송 시점**: 매일 오전 9시 배치 작업
-- **대상**: D-7, D-3, D-1 (도장 설정에 따름)
-- **재시도**: 1회 (1시간 후)
-- **내용**: "{학생명} 학생의 수련비 납부 기한이 {D-Day}일 남았습니다"
-
-### 5. 자동 결석 알림 (Priority: NORMAL)
-- **발송 시점**: 자정(00:00) 자동 결석 처리 후
-- **대상**: 주 보호자 우선, 없으면 모든 학부모
-- **재시도**: 1회 (1분 후)
-- **내용**: "{학생명} 학생이 오늘 결석 처리되었습니다"
-
----
-
-## 중복 발송 방지 규칙
-
-- 동일 학부모, 동일 type, 동일 title, 동일 message
-- 5분 이내 중복 발송 차단
-- 중복 체크: MESSAGE_QUEUE 테이블에서 guardian_id + type + title + message + created_at
-
----
-
-## 야간 알림 제한
-
-- **제한 시간**: 22:00 ~ 07:00
-- **예외**: Priority=HIGH인 출석/퇴관 알림은 제한 없음
-- **적용**: ANNOUNCEMENT, PAYMENT 알림만 제한
-- **지연 발송**: 야간 시간에 생성된 NORMAL 알림은 익일 오전 9시에 발송
-
----
-
-**Last Updated**: 2026-01-08
+**Last Updated**: 2026-02-16

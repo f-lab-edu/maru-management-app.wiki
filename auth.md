@@ -16,6 +16,7 @@
 | POST | `/refresh` | Access Token 갱신 | ✅ (Refresh Token 쿠키) |
 | POST | `/select-dojang` | 도장 선택 및 토큰 재발급 | ✅ |
 | POST | `/demo` | 데모 계정 로그인 | ❌ |
+| POST | `/logout` | 로그아웃 | ✅ |
 
 ---
 
@@ -216,7 +217,59 @@ Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=
 
 ---
 
-## 4. SMS 인증 (전화번호 인증)
+## 4. 데모 계정 로그인
+
+**Endpoint**: `POST /api/v1/auth/demo`
+
+**설명**: 소셜 로그인 없이 데모 계정으로 바로 로그인합니다. 체험용 계정이 자동 생성되며, JWT가 httpOnly 쿠키로 설정됩니다.
+
+**Request**:
+```http
+POST /api/v1/auth/demo HTTP/1.1
+Host: api.example.com
+```
+
+**Response** (200 OK):
+```http
+HTTP/1.1 200 OK
+Set-Cookie: accessToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600
+Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=1209600
+```
+
+**Business Logic**:
+1. 데모용 사용자 계정 생성/조회
+2. JWT Access Token + Refresh Token 발급
+3. httpOnly Cookie로 설정
+
+---
+
+## 5. 로그아웃
+
+**Endpoint**: `POST /api/v1/auth/logout`
+
+**설명**: 인증 쿠키(Access Token, Refresh Token)를 삭제하여 로그아웃합니다.
+
+**Request**:
+```http
+POST /api/v1/auth/logout HTTP/1.1
+Host: api.example.com
+Cookie: accessToken=eyJhbGciOi...
+```
+
+**Response** (200 OK):
+```http
+HTTP/1.1 200 OK
+Set-Cookie: accessToken=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0
+Set-Cookie: refreshToken=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0
+```
+
+**Business Logic**:
+1. Access Token 쿠키 삭제 (Max-Age=0)
+2. Refresh Token 쿠키 삭제 (Max-Age=0)
+
+---
+
+## 6. SMS 인증 (전화번호 인증)
 
 > **Note**: SMS 인증은 학부모 로그인용이 아닌 **온보딩 시 전화번호 인증**을 위한 API입니다.
 > 별도의 컨트롤러(`/api/v1/sms`)로 분리되어 있으며, 인증이 필요합니다.
@@ -228,7 +281,7 @@ Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=
 | POST | `/send` | SMS 인증번호 발송 | ✅ |
 | POST | `/verify` | SMS 인증번호 검증 | ✅ |
 
-### 4.1 SMS 인증번호 발송
+### 6.1 SMS 인증번호 발송
 
 **Endpoint**: `POST /api/v1/sms/send`
 
@@ -288,7 +341,7 @@ Content-Type: application/json
 
 ---
 
-### 4.2 SMS 인증번호 검증
+### 6.2 SMS 인증번호 검증
 
 **Endpoint**: `POST /api/v1/sms/verify`
 
@@ -386,4 +439,4 @@ public class CorsConfig {
 
 ---
 
-**Last Updated**: 2026-01-08
+**Last Updated**: 2026-02-16

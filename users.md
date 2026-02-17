@@ -15,6 +15,7 @@
 | POST | `/onboarding/dojang` | 도장 개설 (관장) | ✅ |
 | POST | `/onboarding/step/previous` | 온보딩 이전 단계로 롤백 | ✅ |
 | GET | `/me/dojangs` | 소속 도장 목록 조회 | ✅ |
+| PATCH | `/me` | 사용자 프로필 수정 | ✅ |
 
 ---
 
@@ -352,13 +353,15 @@ Cookie: accessToken=eyJhbGciOi...
       "dojangId": "0J5FX8XNCSRPS",
       "dojangName": "마루 태권도장",
       "tenantId": "0J5FX8XNCSRPR",
-      "role": "OWNER"
+      "role": "OWNER",
+      "permissions": ["student.view", "student.create", "student.update", "student.delete"]
     },
     {
       "dojangId": "0J5FX8XNCSRPT",
       "dojangName": "강남 태권도장",
       "tenantId": "0J5FX8XNCSRPU",
-      "role": "INSTRUCTOR"
+      "role": "INSTRUCTOR",
+      "permissions": ["student.view", "attendance.view", "attendance.create"]
     }
   ],
   "count": 2
@@ -374,7 +377,52 @@ Cookie: accessToken=eyJhbGciOi...
 | dojangs[].dojangName | string | 도장 이름 |
 | dojangs[].tenantId | string | 테넌트 ID (TSID) |
 | dojangs[].role | enum | 해당 도장에서의 역할 |
+| dojangs[].permissions | Set\<String\> | 해당 도장에서의 권한 목록 |
 | count | integer | 도장 수 |
+
+---
+
+## 7. 사용자 프로필 수정
+
+**Endpoint**: `PATCH /api/v1/users/me`
+
+**설명**: 현재 로그인한 사용자의 이름, 전화번호를 수정합니다.
+
+**Request** - `UserProfileUpdateReq`:
+```http
+PATCH /api/v1/users/me HTTP/1.1
+Host: api.example.com
+Cookie: accessToken=eyJhbGciOi...
+Content-Type: application/json
+
+{
+  "name": "홍길동",
+  "phone": "010-9999-8888"
+}
+```
+
+**Request Body**:
+
+|필드 | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| name | string | ✅ | 이름 (1-50자) |
+| phone | string | ❌ | 전화번호 |
+
+**Response** (200 OK) - `UserMeRes`:
+```json
+{
+  "id": "0J5FX8XNCSRPQ",
+  "name": "홍길동",
+  "email": "hong@example.com",
+  "phone": "010-9999-8888",
+  "profileImageUrl": null,
+  "role": "OWNER",
+  "onboardingStep": "COMPLETED",
+  "oauthProvider": "GOOGLE",
+  "createdAt": "2026-01-08T10:00:00",
+  "lastLoginAt": "2026-01-08T12:00:00"
+}
+```
 
 ---
 
@@ -432,4 +480,4 @@ const ProfilePage = () => {
 
 ---
 
-**Last Updated**: 2026-01-08
+**Last Updated**: 2026-02-16

@@ -10,6 +10,12 @@
 
 | 메서드 | 경로 | 설명 | 권한 |
 |--------|------|------|------|
+| POST | `/request` | 사범 승인 요청 | 사범 |
+| GET | `/my-requests` | 내 승인 요청 목록 조회 | 사범 |
+| GET | `/pending` | 대기 중인 승인 요청 조회 | 관장 전용 |
+| PATCH | `/{id}/approve` | 승인 처리 | 관장 전용 |
+| PATCH | `/{id}/reject` | 거절 처리 | 관장 전용 |
+| DELETE | `/{id}/cancel` | 요청 취소 | 사범 |
 | GET | `/instructors` | 사범 목록 조회 | 관장 전용 |
 | GET | `/instructors/{id}` | 사범 상세 + 권한 조회 | 관장 전용 |
 | PATCH | `/instructors/{id}/permissions` | 사범 권한 수정 | 관장 전용 |
@@ -18,7 +24,184 @@
 
 ---
 
-## 1. 사범 목록 조회
+## 사범 승인 프로세스
+
+사범이 도장에 소속을 요청하고, 관장이 승인/거절하는 플로우입니다.
+
+### 1. 승인 요청 (사범 → 도장)
+
+**Endpoint**: `POST /api/v1/employments/request`
+
+**설명**: 사범이 특정 도장에 소속 승인을 요청합니다.
+
+**Request**:
+```http
+POST /api/v1/employments/request?dojangId=xxx HTTP/1.1
+Host: api.example.com
+Cookie: accessToken=eyJhbGciOi...
+```
+
+**Query Parameters**:
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| dojangId | string | ✅ | 승인 요청할 도장 ID |
+
+**Response** (200 OK) - `EmploymentRes`:
+```json
+{
+  "id": "emp-123",
+  "userId": "u-456",
+  "dojangId": "doj-789",
+  "dojangName": "마루 태권도장",
+  "status": "PENDING",
+  "requestedAt": "2026-01-15T10:00:00",
+  "approvedAt": null,
+  "rejectedAt": null
+}
+```
+
+---
+
+### 2. 내 승인 요청 목록 조회 (사범용)
+
+**Endpoint**: `GET /api/v1/employments/my-requests`
+
+**설명**: 사범 본인이 보낸 승인 요청 목록을 조회합니다.
+
+**Request**:
+```http
+GET /api/v1/employments/my-requests HTTP/1.1
+Host: api.example.com
+Cookie: accessToken=eyJhbGciOi...
+```
+
+**Response** (200 OK) - `List<EmploymentRes>`:
+```json
+[
+  {
+    "id": "emp-123",
+    "userId": "u-456",
+    "dojangId": "doj-789",
+    "dojangName": "마루 태권도장",
+    "status": "PENDING",
+    "requestedAt": "2026-01-15T10:00:00",
+    "approvedAt": null,
+    "rejectedAt": null
+  }
+]
+```
+
+---
+
+### 3. 대기 중인 승인 요청 조회 (관장용)
+
+**Endpoint**: `GET /api/v1/employments/pending`
+
+**설명**: 관장의 도장에 들어온 대기 중인 승인 요청 목록을 조회합니다.
+
+**Request**:
+```http
+GET /api/v1/employments/pending HTTP/1.1
+Host: api.example.com
+Cookie: accessToken=eyJhbGciOi...
+```
+
+**Response** (200 OK) - `List<PendingApprovalRes>`:
+```json
+[
+  {
+    "id": "emp-123",
+    "userId": "u-456",
+    "userName": "김사범",
+    "userEmail": "instructor@example.com",
+    "userPhone": "010-1234-5678",
+    "requestedAt": "2026-01-15T10:00:00",
+    "status": "PENDING"
+  }
+]
+```
+
+---
+
+### 4. 승인 처리 (관장 전용)
+
+**Endpoint**: `PATCH /api/v1/employments/{id}/approve`
+
+**설명**: 대기 중인 사범의 승인 요청을 승인합니다.
+
+**Request**:
+```http
+PATCH /api/v1/employments/emp-123/approve HTTP/1.1
+Host: api.example.com
+Cookie: accessToken=eyJhbGciOi...
+```
+
+**Response** (200 OK) - `EmploymentRes`:
+```json
+{
+  "id": "emp-123",
+  "userId": "u-456",
+  "dojangId": "doj-789",
+  "dojangName": "마루 태권도장",
+  "status": "ACTIVE",
+  "requestedAt": "2026-01-15T10:00:00",
+  "approvedAt": "2026-01-16T09:00:00",
+  "rejectedAt": null
+}
+```
+
+---
+
+### 5. 거절 처리 (관장 전용)
+
+**Endpoint**: `PATCH /api/v1/employments/{id}/reject`
+
+**설명**: 대기 중인 사범의 승인 요청을 거절합니다.
+
+**Request**:
+```http
+PATCH /api/v1/employments/emp-123/reject HTTP/1.1
+Host: api.example.com
+Cookie: accessToken=eyJhbGciOi...
+```
+
+**Response** (200 OK) - `EmploymentRes`:
+```json
+{
+  "id": "emp-123",
+  "userId": "u-456",
+  "dojangId": "doj-789",
+  "dojangName": "마루 태권도장",
+  "status": "REJECTED",
+  "requestedAt": "2026-01-15T10:00:00",
+  "approvedAt": null,
+  "rejectedAt": "2026-01-16T09:00:00"
+}
+```
+
+---
+
+### 6. 요청 취소 (사범 본인 전용)
+
+**Endpoint**: `DELETE /api/v1/employments/{id}/cancel`
+
+**설명**: 사범이 본인의 승인 요청을 취소합니다.
+
+**Request**:
+```http
+DELETE /api/v1/employments/emp-123/cancel HTTP/1.1
+Host: api.example.com
+Cookie: accessToken=eyJhbGciOi...
+```
+
+**Response** (204 No Content)
+
+---
+
+## 사범 관리 (관장 전용)
+
+### 7. 사범 목록 조회
 
 **Endpoint**: `GET /api/v1/employments/instructors`
 
@@ -65,7 +248,7 @@ Cookie: access_token={jwt}
 
 ---
 
-## 2. 사범 상세 조회 (권한 포함)
+### 8. 사범 상세 조회 (권한 포함)
 
 **Endpoint**: `GET /api/v1/employments/instructors/{id}`
 
@@ -109,7 +292,7 @@ Cookie: access_token={jwt}
 
 ---
 
-## 3. 사범 권한 수정
+### 9. 사범 권한 수정
 
 **Endpoint**: `PATCH /api/v1/employments/instructors/{id}/permissions`
 
@@ -172,7 +355,7 @@ Content-Type: application/json
 
 ---
 
-## 4. 권한 기본값 초기화
+### 10. 권한 기본값 초기화
 
 **Endpoint**: `POST /api/v1/employments/instructors/{id}/permissions/reset`
 
@@ -221,7 +404,7 @@ Cookie: access_token={jwt}
 
 ---
 
-## 5. 사범 상태 변경
+### 11. 사범 상태 변경
 
 **Endpoint**: `PATCH /api/v1/employments/instructors/{id}/status`
 
@@ -333,4 +516,4 @@ private void validateOwnerPermission(Employment employment, String ownerId) {
     }
 }
 ```
-**Last Updated**: 2026-01-21
+**Last Updated**: 2026-02-16

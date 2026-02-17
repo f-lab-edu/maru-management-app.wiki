@@ -6,7 +6,7 @@
 
 > **프로젝트명**: MARU <br>
 > **작성일**: 2026-01-19 <br>
-> **최종 수정일**: 2026-01-19 <br>
+> **최종 수정일**: 2026-02-16 <br>
 
 <details>
 <summary>수정 이력</summary>
@@ -14,6 +14,7 @@
 | 수정일 | 수정 내용 |
 | ------- | ---------- |
 | 2026-01-19 | 기술 스택 문서 최초 작성 |
+| 2026-02-16 | 누락 라이브러리 추가 (결제 SDK, UI 컴포넌트 등) |
 
 </details>
 
@@ -44,6 +45,8 @@
 | class-variance-authority | 0.7.1 | 조건부 스타일 유틸리티 |
 | tailwind-merge | 2.6.0 | Tailwind 클래스 병합 |
 | tailwindcss-animate | 1.0.7 | 애니메이션 유틸리티 |
+| cmdk | 1.1.1 | Command Menu 라이브러리 |
+| react-day-picker | 8.10.1 | 날짜 선택 컴포넌트 |
 
 ## 폼 관리
 
@@ -67,6 +70,12 @@
 | date-fns | 3.6.0 | 날짜 유틸리티 |
 | clsx | 2.1.1 | 조건부 클래스명 |
 
+## 결제
+
+| 기술 | 버전 | 용도 |
+|------|------|------|
+| @tosspayments/tosspayments-sdk | 2.5.0 | 토스페이먼츠 결제 SDK |
+
 ## 테이블 / 차트
 
 | 기술 | 버전 | 용도 |
@@ -80,12 +89,14 @@
 |------|------|------|
 | @dnd-kit/core | 6.3.1 | DnD 코어 |
 | @dnd-kit/sortable | 10.0.0 | 정렬 기능 |
+| @dnd-kit/utilities | 3.2.2 | DnD Kit 유틸리티 |
 
 ## UI 피드백
 
 | 기술 | 버전 | 용도 |
 |------|------|------|
 | SweetAlert2 | 11.26.4 | 알림/확인 다이얼로그 |
+| sweetalert2-react-content | 5.1.0 | SweetAlert2 React 래퍼 |
 
 ## 개발 도구
 
