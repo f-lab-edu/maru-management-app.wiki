@@ -8,7 +8,7 @@
 
 > **프로젝트명**: MARU <br>
 > **작성일**: 2026-01-19 <br>
-> **최종 수정일**: 2026-02-16 <br>
+> **최종 수정일**: 2026-02-19 <br>
 
 <details>
 <summary>수정 이력</summary>
@@ -18,6 +18,7 @@
 | 2026-01-19 | 최초 작성                     |
 | 2026-01-21 | 배포 전략 변경 (22번 포트(SSH) 폐쇄, S3/SSM 도입) |
 | 2026-02-16 | Schema Drift Check 워크플로우, Frontend Type check 단계 추가 |
+| 2026-02-19 | SSM 명령 모니터링 방식 변경 (블로킹 대기 → 폴링 기반) |
 
 </details>
 
@@ -73,7 +74,8 @@ gradlew build → S3 업로드 → SSM 명령 전송 → [EC2: S3 다운로드 �
 |--------|--------|----------------------------------|
 | 빌드     | `./gradlew clean build` | Spring Boot JAR 생성               |
 | 업로드    | `aws s3 cp` | JAR 및 .env 파일을 백엔드 전용 S3 버킷으로 전송 |
-| 명령     | `aws ssm send-command` | EC2에 deploy.sh 실행 명령 하달 및 결과 모니터링 |
+| 명령     | `aws ssm send-command` | EC2에 deploy.sh 실행 명령 하달 (timeout: 300초) |
+| 모니터링  | `aws ssm get-command-invocation` | 폴링 기반 상태 확인 (10초 간격, 최대 5분) |
 | Pull   | `aws s3 cp (EC2 내부)` | EC2가 S3에서 최신 빌드 결과물을 직접 다운로드     |
 | 교체/재시작 | `mv & systemctl` | 원자적 파일 교체 후 서비스 재시작                        |
 | 검증/롤백  | `curl & exit 1` | 60초간 헬스체크 실패 시 즉시 이전 버전으로 롤백                          |
@@ -121,7 +123,33 @@ public String healthz() {
 ```
 
 
-### 4.4 배포 충돌 방지
+### 4.4 SSM 명령 폴링 기반 모니터링
+- `aws ssm wait command-executed` 대신 직접 폴링으로 SSM 명령 상태를 확인합니다.
+- 10초 간격으로 최대 30회(5분) 폴링하며, 상태별로 명시적으로 처리합니다.
+
+```bash
+for i in $(seq 1 30); do
+  STATUS=$(aws ssm get-command-invocation \
+    --command-id "$COMMAND_ID" \
+    --instance-id "$INSTANCE_ID" \
+    --query "Status" --output text)
+
+  if [ "$STATUS" = "Success" ]; then
+    # 배포 성공 → 표준 출력 로그 출력 후 종료
+    exit 0
+  elif [ "$STATUS" = "Failed" ] || [ "$STATUS" = "TimedOut" ] || [ "$STATUS" = "Cancelled" ]; then
+    # 배포 실패 → 에러 로그 출력 후 실패 처리
+    exit 1
+  fi
+
+  sleep 10
+done
+
+# 5분 초과 시 타임아웃 처리
+exit 1
+```
+
+### 4.5 배포 충돌 방지
 - 연속적인 Push 발생 시, 이전 배포 워크플로우를 즉시 취소합니다.
 
 ```yaml
