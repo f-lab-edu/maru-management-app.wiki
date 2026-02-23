@@ -51,7 +51,7 @@ Authorization: Bearer {access_token}
 |----------|------|------|------|
 | dojangId | string | ✅ | 도장 ID |
 | date | date | ❌ | 조회 날짜 (yyyy-MM-dd, 기본: 오늘) |
-| messageType | string | ❌ | 메시지 유형 필터 (null이면 전체) |
+| messageType | string | ❌ | 메시지 유형 필터. null 또는 빈 문자열이면 전체 조회. 지원 값: `ATTENDANCE_CHECKIN`, `ATTENDANCE_CHECKOUT`, `PAYMENT`, `ANNOUNCEMENT` |
 | page | integer | ❌ | 페이지 번호 (기본: 0) |
 | size | integer | ❌ | 페이지당 개수 (기본: 30) |
 | sort | string | ❌ | 정렬 (기본: createdAt,DESC) |
@@ -685,4 +685,4 @@ Authorization: Bearer {access_token}
 
 ---
 
-**Last Updated**: 2026-02-16
+**Last Updated**: 2026-02-19

@@ -97,5 +97,19 @@ Content-Type: application/json
 | 필드 | 타입 | 설명 |
 |------|------|------|
 | verified | boolean | 인증 성공 여부 |
-| userId | string | 사용자 ID (계정 통합 시 기존 사용자 ID) |
-| isExistingUser | boolean | 기존 계정 통합 여부 |
+| userId | string | 사용자 ID (계정 통합 시 기존 사용자 ID, 신규 시 현재 사용자 ID) |
+| isExistingUser | boolean | 기존 계정 통합 여부 (true: 계정 통합됨, false: 전화번호만 설정됨) |
+
+**Business Logic (계정 통합 - `UserMergeService`)**:
+
+1. 인증번호 검증 (`PhoneVerificationService.verifyCode`)
+2. 동일 전화번호를 가진 기존 사용자 조회 (현재 사용자 제외)
+3. **기존 사용자가 존재하는 경우** (`isExistingUser=true`):
+   - 현재 사용자의 OAuth 계정(`OAuthAccount`)을 기존 사용자로 이동
+   - 현재 사용자 레코드 삭제 (`User` DELETE)
+   - 응답의 `userId`에 기존 사용자 ID 반환
+4. **기존 사용자가 없는 경우** (`isExistingUser=false`):
+   - 현재 사용자의 프로필에 전화번호 설정 (`User.updateProfile`)
+   - 응답의 `userId`에 현재 사용자 ID 반환
+
+> **Note**: 계정 통합 시 현재 사용자의 OAuth 계정만 이동됩니다. 기존 사용자에 이미 연결된 보호자/원생 관계, 권한 등은 그대로 유지됩니다.

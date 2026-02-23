@@ -103,3 +103,7 @@ Content-Type: application/json
 ```
 
 **Response Fields**: [PaymentLinkRes](#1-결제-링크-생성-및-sms-발송) 배열
+
+---
+
+**Last Updated**: 2026-02-19

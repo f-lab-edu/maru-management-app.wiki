@@ -6,7 +6,7 @@
 
 > **프로젝트명**: MARU <br>
 > **작성일**: 2025-12-01 <br>
-> **최종 수정일**: 2026-01-19 <br>
+> **최종 수정일**: 2026-02-19 <br>
 
 <details>
 <summary>수정 이력</summary>
@@ -15,6 +15,7 @@
 |------------|----------------------------|
 | 2025-12-01 | 로깅 전략 초안 작성                |
 | 2026-01-19 | 프로젝트 실제 구현과 동기화            |
+| 2026-02-19 | logback-spring.xml 실제 설정 반영, 롤링 정책 추가 |
 
 </details>
 
@@ -250,13 +251,57 @@ backend/src/main/resources/logback-spring.xml
 
 ### 8.2 Profile별 로그 레벨
 
-| Profile | com.maru | Hibernate SQL | 출력 |
-|---------|----------|---------------|------|
-| `local` | DEBUG | DEBUG | Console + File |
-| `prod` | INFO | WARN | File only |
+| Profile | com.maru | org.springframework | org.hibernate | org.hibernate.SQL | Root | 출력 |
+|---------|----------|---------------------|---------------|-------------------|------|------|
+| `local` | DEBUG | INFO | WARN | DEBUG | INFO | Console + File |
+| `prod` | INFO | INFO | WARN | (WARN 상속) | INFO | File only |
 
-### 8.3 로그 패턴
+### 8.3 logback-spring.xml 설정 발췌
 
+```xml
+<!-- 개발 환경 (local) 로그 레벨 -->
+<springProfile name="local">
+    <logger name="com.maru" level="DEBUG"/>
+    <logger name="org.springframework" level="INFO"/>
+    <logger name="org.hibernate" level="WARN"/>
+    <logger name="org.hibernate.SQL" level="DEBUG"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+</springProfile>
+
+<!-- 운영 환경 (prod) 로그 레벨 -->
+<springProfile name="prod">
+    <logger name="com.maru" level="INFO"/>
+    <logger name="org.springframework" level="INFO"/>
+    <logger name="org.hibernate" level="WARN"/>
+
+    <root level="INFO">
+        <appender-ref ref="FILE"/>
+    </root>
+</springProfile>
+```
+
+### 8.4 로그 파일 롤링 정책
+
+| 항목 | 값 | 설명 |
+|------|-----|------|
+| **롤링 방식** | SizeAndTimeBasedRollingPolicy | 일별 + 파일 크기 기반 |
+| **최대 파일 크기** | 10MB | 단일 파일 최대 크기 |
+| **최대 보관 기간** | 30일 | 보관 기간 초과 시 자동 삭제 |
+| **총 용량 제한** | 3GB | 전체 로그 파일 합산 최대 용량 |
+| **파일명 패턴** | `application-{날짜}.{인덱스}.log.gz` | 예: `application-2025-11-10.0.log.gz` |
+
+### 8.5 로그 패턴
+
+**Console (local 전용, 색상 포함):**
+```
+%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) [%thread] [requestId:%X{requestId:-system}] [userId:%X{userId:-none}] %cyan(%logger{36}) - %msg%n
+```
+
+**File (모든 환경):**
 ```
 %d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [requestId:%X{requestId:-system}] [userId:%X{userId:-none}] %logger{36} - %msg%n
 ```

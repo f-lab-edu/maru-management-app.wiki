@@ -82,10 +82,14 @@ Content-Type: application/json
 | code | string | ✅ | OAuth Authorization Code |
 
 **Response** (200 OK):
+
+> 응답 body는 비어있습니다 (`ResponseEntity<Void>`). JWT는 Set-Cookie 헤더로만 전달됩니다.
+> Refresh Token이 발급된 경우에만 refreshToken 쿠키가 설정됩니다.
+
 ```http
 HTTP/1.1 200 OK
-Set-Cookie: accessToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600
-Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=1209600
+Set-Cookie: accessToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600
+Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600
 ```
 
 **프론트엔드 처리**:
@@ -139,17 +143,21 @@ Cookie: refreshToken=eyJhbGciOi...
 ```
 
 **Response** (200 OK):
+
+> 응답 body는 비어있습니다 (`ResponseEntity<Void>`). 새 토큰은 Set-Cookie 헤더로 전달됩니다.
+
 ```http
 HTTP/1.1 200 OK
-Set-Cookie: accessToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600
-Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=1209600
+Set-Cookie: accessToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600
+Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600
 ```
 
 **Business Logic**:
-1. Refresh Token 쿠키에서 토큰 추출
-2. 토큰 유효성 검증
-3. 새로운 Access Token + Refresh Token 발급
-4. httpOnly Cookie로 설정
+1. Refresh Token 쿠키에서 토큰 추출 (`@CookieValue`)
+2. Refresh Token이 없거나 빈 문자열이면 `REFRESH_TOKEN_REQUIRED` 에러
+3. 토큰 유효성 검증
+4. 새로운 Access Token + Refresh Token 발급
+5. httpOnly Cookie로 설정
 
 **Error Responses**:
 
@@ -195,8 +203,8 @@ Cookie: accessToken=eyJhbGciOi...
 **Response** (204 No Content):
 ```http
 HTTP/1.1 204 No Content
-Set-Cookie: accessToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600
-Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=1209600
+Set-Cookie: accessToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600
+Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600
 ```
 
 **Business Logic**:
@@ -230,10 +238,13 @@ Host: api.example.com
 ```
 
 **Response** (200 OK):
+
+> 응답 body는 비어있습니다 (`ResponseEntity<Void>`). JWT는 Set-Cookie 헤더로만 전달됩니다.
+
 ```http
 HTTP/1.1 200 OK
-Set-Cookie: accessToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600
-Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=1209600
+Set-Cookie: accessToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600
+Set-Cookie: refreshToken=eyJhbGciOi...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600
 ```
 
 **Business Logic**:
@@ -257,10 +268,13 @@ Cookie: accessToken=eyJhbGciOi...
 ```
 
 **Response** (200 OK):
+
+> 응답 body는 비어있습니다 (`ResponseEntity<Void>`).
+
 ```http
 HTTP/1.1 200 OK
-Set-Cookie: accessToken=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0
-Set-Cookie: refreshToken=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0
+Set-Cookie: accessToken=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0
+Set-Cookie: refreshToken=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0
 ```
 
 **Business Logic**:
@@ -393,13 +407,20 @@ Content-Type: application/json
 
 ## Cookie 설정 상세
 
+> Access Token 쿠키와 Refresh Token 쿠키는 동일한 `CookieProperties` 설정을 공유합니다.
+> 쿠키 Max-Age와 JWT 토큰 만료시간은 별도로 관리됩니다.
+> - **쿠키 Max-Age**: 1시간 (Access Token, Refresh Token 동일)
+> - **JWT 만료시간**: Access Token 1시간, Refresh Token 14일
+>
+> Refresh Token은 `TokenRes.refreshToken()`이 null이 아닌 경우에만 설정됩니다.
+
 ### Access Token Cookie
 
 ```
 Set-Cookie: accessToken=eyJhbGciOi...
   HttpOnly;           # JavaScript 접근 불가 (XSS 방지)
   Secure;             # HTTPS 전용
-  SameSite=Strict;    # CSRF 방지
+  SameSite=Lax;       # CSRF 방지 (Lax 모드)
   Path=/;             # 모든 경로에서 사용
   Max-Age=3600        # 1시간
 ```
@@ -410,9 +431,9 @@ Set-Cookie: accessToken=eyJhbGciOi...
 Set-Cookie: refreshToken=eyJhbGciOi...
   HttpOnly;
   Secure;
-  SameSite=Strict;
+  SameSite=Lax;
   Path=/;
-  Max-Age=1209600     # 14일
+  Max-Age=3600        # 1시간 (쿠키 속성은 Access Token과 동일, JWT 자체 만료는 14일)
 ```
 
 ---
@@ -439,4 +460,4 @@ public class CorsConfig {
 
 ---
 
-**Last Updated**: 2026-02-16
+**Last Updated**: 2026-02-19

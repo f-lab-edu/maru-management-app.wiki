@@ -100,11 +100,31 @@ Authorization: Bearer {access_token}
 | students[].name | string | 원생 이름 |
 | students[].photoUrl | string | 프로필 사진 URL |
 | students[].className | string | 수련반 이름 |
-| students[].attendances | object | 날짜별 출석 정보 (Sparse 방식) |
+| students[].attendances | object | 날짜별 출석 정보 (Sparse Map 방식, 아래 설명 참고) |
 | students[].attendances[date].id | string | 출석 기록 ID (13자리 TSID) |
 | students[].attendances[date].status | enum | 출석 상태 (PRESENT, ABSENT, SICK, EXCUSED) |
 | students[].attendances[date].checkinAt | datetime | 체크인 시각 |
 | students[].attendances[date].checkoutAt | datetime | 체크아웃 시각 (null 가능) |
+
+### Sparse Map 구조 설명
+
+`attendances`는 `Map<LocalDate, AttendanceInfo>` (Java) 형태로, **출석 기록이 존재하는 날짜만** 키로 포함합니다. 조회 기간(startDate~endDate) 내 출석 기록이 없는 날짜는 키 자체가 존재하지 않습니다.
+
+**예시**: 7일 조회 시 (2025-12-01 ~ 2025-12-07), 5일만 기록이 있는 경우:
+
+```json
+{
+  "attendances": {
+    "2025-12-01": { "id": "...", "status": "PRESENT", "checkinAt": "2025-12-01T19:03:00", "checkoutAt": "2025-12-01T20:30:00" },
+    "2025-12-02": { "id": "...", "status": "ABSENT", "checkinAt": null, "checkoutAt": null },
+    "2025-12-03": { "id": "...", "status": "PRESENT", "checkinAt": "2025-12-03T19:10:00", "checkoutAt": null },
+    "2025-12-04": { "id": "...", "status": "SICK", "checkinAt": null, "checkoutAt": null },
+    "2025-12-05": { "id": "...", "status": "PRESENT", "checkinAt": "2025-12-05T19:05:00", "checkoutAt": "2025-12-05T20:20:00" }
+  }
+}
+```
+
+위 예시에서 `2025-12-06`, `2025-12-07`은 출석 기록이 없으므로 `attendances` 객체에 키가 존재하지 않습니다. 프론트엔드에서 `startDate`~`endDate` 범위의 날짜를 순회하며 `attendances[date]`가 `undefined`이면 "기록 없음"으로 처리합니다.
 
 > **Note**: `dates` 배열과 `summary.byDate` 통계는 프론트엔드에서 계산합니다.
 > - 날짜 배열: `startDate`~`endDate` 범위로 생성
@@ -112,8 +132,8 @@ Authorization: Bearer {access_token}
 
 **Business Logic**:
 1. startDate와 endDate 차이는 최대 31일로 제한
-2. attendances는 출석 기록이 있는 날짜만 포함 (Sparse 방식)
-3. 출석 기록이 없는 날짜는 attendances에 포함되지 않음
+2. attendances는 출석 기록이 있는 날짜만 포함 (Sparse Map 방식 - `attendanceId != null`인 데이터만 필터링)
+3. 출석 기록이 없는 날짜는 attendances에 키 자체가 포함되지 않음
 4. sectionId, divisionId 지정 시 해당 수련부/수련반 원생만 필터링
 
 ---
@@ -694,4 +714,4 @@ Content-Type: application/json
 
 ---
 
-**Last Updated**: 2026-02-16
+**Last Updated**: 2026-02-19

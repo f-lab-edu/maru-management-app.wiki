@@ -163,3 +163,14 @@ Cookie: accessToken=eyJhbGciOi...
   ]
 }
 ```
+
+**Response Fields**:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| students | array | 등록된 원생 목록 |
+| students[].studentId | string | 원생 ID (TSID) |
+| students[].studentName | string | 원생 이름 |
+| students[].enrolledAt | datetime | 수련반 등록 일시 (Enrollment 레코드의 `createdAt`, DB INSERT 시점) |
+
+> **Note**: 이 API는 페이징을 지원하지 않습니다. 전체 목록을 한 번에 반환합니다.

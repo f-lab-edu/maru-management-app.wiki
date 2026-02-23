@@ -6,7 +6,7 @@
 
 > **프로젝트명**: MARU <br>
 > **작성일**: 2026-01-20 <br>
-> **최종 수정일**: 2026-02-16 <br>
+> **최종 수정일**: 2026-02-19 <br>
 
 <details>
 <summary>수정 이력</summary>
@@ -15,6 +15,7 @@
 |--------------|----------------------------------|
 | 2026-01-20   | API 문서 초안 작성              |
 | 2026-02-16   | 누락된 API Contract 항목 추가 |
+| 2026-02-19   | 프론트엔드 API 통합 패턴 섹션 추가 |
 
 </details>
 
@@ -105,3 +106,80 @@ Swagger UI에서 **데모 계정으로 로그인** 버튼 클릭 시:
 ```
 
 ---
+
+## 3. 프론트엔드 API 통합 패턴
+
+### 3.1 API 클라이언트 구조
+
+```
+frontend/src/services/api.ts        # axios 인스턴스 및 interceptor
+frontend/src/services/*Service.ts   # 도메인별 API 서비스
+frontend/src/services/*Api.ts       # 도메인별 API 서비스
+```
+
+### 3.2 axios 인스턴스 설정
+
+`api.ts`에서 생성된 `apiClient`를 모든 서비스에서 공유합니다.
+
+| 설정 | 값 | 설명 |
+|------|-----|------|
+| `baseURL` | `import.meta.env.VITE_API_BASE_URL` | 환경 변수에서 API 기본 URL 로드 |
+| `Content-Type` | `application/json` | 기본 요청 헤더 |
+| `timeout` | `10000` (10초) | 요청 타임아웃 |
+| `withCredentials` | `true` | httpOnly Cookie 기반 인증을 위해 쿠키 자동 전송 |
+
+### 3.3 인증 처리
+
+JWT 토큰은 서버에서 **httpOnly Cookie**로 관리됩니다. 프론트엔드에서 직접 토큰을 다루지 않으며, `withCredentials: true` 설정으로 브라우저가 요청마다 쿠키를 자동 전송합니다.
+
+### 3.4 에러 처리 (Response Interceptor)
+
+응답 interceptor에서 HTTP 상태 코드에 따라 전역 에러 처리를 수행합니다.
+
+| 상태 코드 | 처리 |
+|-----------|------|
+| **401 Unauthorized** | SweetAlert2로 세션 만료 알림 → 확인 시 `/login`으로 이동 |
+| **403 Forbidden (AUTH_ 에러 또는 에러 코드 없음)** | SweetAlert2로 세션 만료 알림 → 확인 시 `/login`으로 이동 |
+| **403 Forbidden (권한 에러)** | SweetAlert2로 권한 변경 알림 → 확인 시 `/dashboard`로 이동 |
+| **기타** | `Promise.reject(error)`로 개별 호출부에서 처리 |
+
+> 401, 403 처리 시 `return new Promise(() => {})` 패턴으로 후속 `.catch()` 실행을 차단합니다.
+
+### 3.5 공통 응답 / 에러 타입
+
+```typescript
+// 정상 응답
+interface ApiResponse<T> {
+  data: T;
+  message?: string;
+}
+
+// 에러 응답
+interface ErrorResponse {
+  timestamp: string;
+  status: number;
+  error: string;
+  code: string;
+  message: string;
+  path?: string;
+}
+```
+
+### 3.6 서비스 파일 목록
+
+| 파일 | 도메인 |
+|------|--------|
+| `authService.ts` | 인증 (로그인, 로그아웃, 도장 선택) |
+| `userService.ts` | 사용자 (프로필, 도장 목록) |
+| `studentService.ts` | 원생 관리 |
+| `attendanceService.ts` | 출결 관리 |
+| `dashboardService.ts` | 대시보드 |
+| `dojangService.ts` | 도장 관리 |
+| `divisionApi.ts` | 수업 편성 |
+| `sectionApi.ts` | 수련부 관리 |
+| `invoiceApi.ts` | 청구서 관리 |
+| `broadcastApi.ts` | 일괄 발송 |
+| `notificationApi.ts` | 알림 관리 |
+| `employmentService.ts` | 사범 고용 관리 |
+| `smsService.ts` | SMS 인증 |
+| `paymentPageApi.ts` | 결제 페이지 |
